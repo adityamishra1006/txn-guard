@@ -1,0 +1,23 @@
+@"
+# IntelliJ IDEA
+.idea/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+target/
+build/
+dist/
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
+"@ | Set-Content .gitignore
