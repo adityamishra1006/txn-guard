@@ -1,0 +1,32 @@
+
+spring:
+  application:
+    name: rules-engine-service
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: txnguard-rules-engine
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+server:
+  port: 8083
+
+app:
+  kafka:
+    topics:
+      transactions-raw: transactions.raw
+      transactions-rules-evaluated: transactions.rules-evaluated
+      transactions-dlq: transactions.dlq
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

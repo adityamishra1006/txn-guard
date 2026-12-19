@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision.schema.json",
+  "title": "Transaction Decision Event",
+  "type": "object",
+  "required": ["txnId", "finalScore", "decision", "mlUsed", "decidedAt", "schemaVersion"],
+  "properties": {
+    "txnId": { "type": "string", "format": "uuid" },
+    "finalScore": { "type": "number", "minimum": 0, "maximum": 100 },
+    "decision": { "enum": ["APPROVE", "REVIEW", "BLOCK"] },
+    "mlUsed": { "type": "boolean" },
+    "decidedAt": { "type": "string", "format": "date-time" },
+    "schemaVersion": { "type": "string" }
+  }
+}

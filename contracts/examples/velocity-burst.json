@@ -1,0 +1,53 @@
+[
+  {
+    "txnId": "550e8400-e29b-41d4-a716-446655440002",
+    "timestamp": "2026-12-19T10:10:00Z",
+    "type": "PAYMENT",
+    "channel": "UPI",
+    "amount": 4900.00,
+    "currency": "INR",
+    "sourceAccountId": "acc-1003",
+    "destAccountId": "merchant-3001",
+    "sourceCountry": "IN",
+    "destCountry": "IN",
+    "sourceBalanceBefore": 50000.00,
+    "sourceBalanceAfter": 45100.00,
+    "destBalanceBefore": 10000.00,
+    "destBalanceAfter": 14900.00,
+    "schemaVersion": "1.0"
+  },
+  {
+    "txnId": "550e8400-e29b-41d4-a716-446655440003",
+    "timestamp": "2026-12-19T10:10:10Z",
+    "type": "PAYMENT",
+    "channel": "UPI",
+    "amount": 4800.00,
+    "currency": "INR",
+    "sourceAccountId": "acc-1003",
+    "destAccountId": "merchant-3002",
+    "sourceCountry": "IN",
+    "destCountry": "IN",
+    "sourceBalanceBefore": 45100.00,
+    "sourceBalanceAfter": 40300.00,
+    "destBalanceBefore": 5000.00,
+    "destBalanceAfter": 9800.00,
+    "schemaVersion": "1.0"
+  },
+  {
+    "txnId": "550e8400-e29b-41d4-a716-446655440004",
+    "timestamp": "2026-12-19T10:10:20Z",
+    "type": "PAYMENT",
+    "channel": "UPI",
+    "amount": 4700.00,
+    "currency": "INR",
+    "sourceAccountId": "acc-1003",
+    "destAccountId": "merchant-3003",
+    "sourceCountry": "IN",
+    "destCountry": "IN",
+    "sourceBalanceBefore": 40300.00,
+    "sourceBalanceAfter": 35600.00,
+    "destBalanceBefore": 0.00,
+    "destBalanceAfter": 4700.00,
+    "schemaVersion": "1.0"
+  }
+]

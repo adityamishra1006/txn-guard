@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rules-evaluated.schema.json",
+  "title": "Rules Evaluated Event",
+  "type": "object",
+  "required": ["txnId", "ruleScore", "triggeredRules", "evaluatedAt", "schemaVersion"],
+  "properties": {
+    "txnId": { "type": "string", "format": "uuid" },
+    "ruleScore": { "type": "number", "minimum": 0, "maximum": 100 },
+    "triggeredRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "weight", "reason"],
+        "properties": {
+          "name": { "type": "string" },
+          "weight": { "type": "number" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "evaluatedAt": { "type": "string", "format": "date-time" },
+    "schemaVersion": { "type": "string" }
+  }
+}

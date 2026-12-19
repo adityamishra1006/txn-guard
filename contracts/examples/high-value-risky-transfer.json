@@ -1,0 +1,17 @@
+{
+  "txnId": "550e8400-e29b-41d4-a716-446655440001",
+  "timestamp": "2026-12-19T10:05:00Z",
+  "type": "TRANSFER",
+  "channel": "NEFT",
+  "amount": 950000.00,
+  "currency": "INR",
+  "sourceAccountId": "acc-1002",
+  "destAccountId": "acc-9001",
+  "sourceCountry": "IN",
+  "destCountry": "XX",
+  "sourceBalanceBefore": 1000000.00,
+  "sourceBalanceAfter": 50000.00,
+  "destBalanceBefore": 0.00,
+  "destBalanceAfter": 950000.00,
+  "schemaVersion": "1.0"
+}

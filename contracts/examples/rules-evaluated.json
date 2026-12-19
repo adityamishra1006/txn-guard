@@ -1,0 +1,18 @@
+{
+  "txnId": "550e8400-e29b-41d4-a716-446655440001",
+  "ruleScore": 85,
+  "triggeredRules": [
+    {
+      "name": "HIGH_VALUE",
+      "weight": 40,
+      "reason": "Transaction amount exceeds configured high-value threshold."
+    },
+    {
+      "name": "HIGH_RISK_COUNTRY",
+      "weight": 45,
+      "reason": "Destination country is classified as high risk."
+    }
+  ],
+  "evaluatedAt": "2026-12-19T10:15:00Z",
+  "schemaVersion": "1.0"
+}

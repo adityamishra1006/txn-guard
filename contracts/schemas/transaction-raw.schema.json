@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "transaction-raw.schema.json",
+  "title": "Transaction Raw Event",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["txnId", "timestamp", "type", "channel", "amount", "currency", "sourceAccountId", "destAccountId", "sourceCountry", "destCountry", "sourceBalanceBefore", "sourceBalanceAfter", "destBalanceBefore", "destBalanceAfter", "schemaVersion"],
+  "properties": {
+    "txnId": { "type": "string", "format": "uuid" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "type": { "enum": ["PAYMENT", "TRANSFER", "CASH_OUT", "CASH_IN", "DEBIT"] },
+    "channel": { "enum": ["UPI", "CARD", "NEFT", "IMPS", "ATM", "WALLET"] },
+    "amount": { "type": "number", "exclusiveMinimum": 0 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "sourceAccountId": { "type": "string" },
+    "destAccountId": { "type": "string" },
+    "sourceCountry": { "type": "string", "pattern": "^[A-Z]{2}$" },
+    "destCountry": { "type": "string", "pattern": "^[A-Z]{2}$" },
+    "sourceBalanceBefore": { "type": "number", "minimum": 0 },
+    "sourceBalanceAfter": { "type": "number", "minimum": 0 },
+    "destBalanceBefore": { "type": "number", "minimum": 0 },
+    "destBalanceAfter": { "type": "number", "minimum": 0 },
+    "schemaVersion": { "type": "string" }
+  }
+}

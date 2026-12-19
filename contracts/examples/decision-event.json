@@ -1,0 +1,8 @@
+{
+  "txnId": "550e8400-e29b-41d4-a716-446655440001",
+  "finalScore": 85.5,
+  "decision": "BLOCK",
+  "mlUsed": true,
+  "decidedAt": "2026-12-19T10:15:01Z",
+  "schemaVersion": "1.0"
+}
