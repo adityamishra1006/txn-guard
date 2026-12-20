@@ -1,0 +1,136 @@
+<div class="pf-page" style="display:flex;flex-direction:column;min-height:100vh;">
+
+  <nav class="pf-nav" aria-label="Page navigation">
+    <div class="pf-nav-inner">
+      <a routerLink="/dashboard" class="pf-back" aria-label="Back to Dashboard">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+        Dashboard
+      </a>
+      <button class="pf-toggle" (click)="themeService.toggle()" [attr.aria-label]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
+        @if (themeService.isDark()) {
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          </svg>
+        } @else {
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+        }
+      </button>
+    </div>
+  </nav>
+
+  <div class="pf-form-page">
+    <div class="pf-form-wrap">
+
+      <header class="pf-form-header">
+        <div class="pf-form-icon" style="background:var(--accent-m);" aria-hidden="true">
+          <svg width="22" height="22" fill="none" stroke="var(--accent)" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="pf-form-title">Send Money</h1>
+          <p class="pf-form-sub">Transfer to another PayFlow user</p>
+        </div>
+      </header>
+
+      <div class="pf-card" style="padding:28px;">
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate style="display:flex;flex-direction:column;gap:22px;">
+
+          <div aria-live="polite" aria-atomic="true">
+            @if (errorMessage()) {
+              <div class="pf-alert pf-alert-err" role="alert" [@alertPop]>
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>
+                </svg>
+                {{ errorMessage() }}
+              </div>
+            }
+            @if (successMessage()) {
+              <div class="pf-alert pf-alert-ok" role="status" [@successPop]>
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                {{ successMessage() }}
+              </div>
+            }
+          </div>
+
+          <div>
+            <label class="pf-label" for="transfer-email">Recipient's email</label>
+            <div style="display:flex;gap:8px;align-items:flex-start;">
+              <div class="pf-field" style="flex:1;">
+                <svg class="pf-field-ico" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+                <input id="transfer-email" type="email" formControlName="recipientEmail"
+                  placeholder="friend@example.com"
+                  class="pf-input pf-input-ico"
+                  autocomplete="email"
+                  [attr.aria-invalid]="form.get('recipientEmail')?.invalid && form.get('recipientEmail')?.touched ? 'true' : null"
+                  aria-describedby="transfer-email-err"/>
+              </div>
+              <button type="button" (click)="onLookUp()" [disabled]="lookingUp()"
+                class="pf-btn-outline" [attr.aria-busy]="lookingUp()" aria-label="Verify recipient email">
+                @if (lookingUp()) { <span class="pf-spin-dark" aria-hidden="true"></span> } @else { Verify }
+              </button>
+            </div>
+            @if (form.get('recipientEmail')?.invalid && form.get('recipientEmail')?.touched) {
+              <p id="transfer-email-err" class="pf-field-err" role="alert">
+                <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg>
+                Enter a valid email address
+              </p>
+            }
+            @if (recipientVerified()) {
+              <span class="pf-verified" role="status" [@badgeSlide]>
+                <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                </svg>
+                Recipient verified
+              </span>
+            }
+          </div>
+
+          <div>
+            <label class="pf-label" for="transfer-amount">Amount</label>
+            <div class="pf-field">
+              <span class="pf-amount-prefix" aria-hidden="true">₹</span>
+              <input id="transfer-amount" type="number" formControlName="amount"
+                placeholder="0.00" min="1"
+                class="pf-input-lg"
+                [attr.aria-invalid]="form.get('amount')?.invalid && form.get('amount')?.touched ? 'true' : null"
+                aria-describedby="transfer-amount-err"
+                aria-label="Amount in rupees"/>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;" role="group" aria-label="Quick amount presets">
+              @for (amt of [100,500,1000,2000]; track amt) {
+                <button type="button" (click)="form.get('amount')?.setValue(amt)" class="pf-chip" [attr.aria-label]="'Set amount to ₹' + amt">₹{{ amt }}</button>
+              }
+            </div>
+            @if (form.get('amount')?.invalid && form.get('amount')?.touched) {
+              <p id="transfer-amount-err" class="pf-field-err" role="alert">
+                <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg>
+                Enter an amount greater than ₹0
+              </p>
+            }
+          </div>
+
+          <button type="submit" [disabled]="loading() || !recipientVerified()" class="pf-btn pf-btn-full" [attr.aria-busy]="loading()">
+            @if (loading()) {
+              <span class="pf-spin" aria-hidden="true"></span> Sending…
+            } @else {
+              Send Money
+            }
+          </button>
+
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>

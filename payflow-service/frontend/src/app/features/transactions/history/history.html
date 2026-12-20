@@ -1,0 +1,112 @@
+<div class="pf-page" style="padding-bottom:48px;">
+
+  <!-- NAV -->
+  <nav class="pf-nav">
+    <div class="pf-nav-inner">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <a routerLink="/dashboard" class="pf-back">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+          Dashboard
+        </a>
+        <span style="color:var(--border2);font-size:16px;font-weight:200;">|</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:26px;height:26px;border-radius:7px;background:var(--cyan-m);display:flex;align-items:center;justify-content:center;">
+            <svg width="13" height="13" fill="none" stroke="var(--cyan)" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+          </div>
+          <span style="font-size:14px;font-weight:600;color:var(--tx);">Transaction History</span>
+        </div>
+      </div>
+      <button class="pf-toggle" (click)="themeService.toggle()">
+        @if (themeService.isDark()) {
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          </svg>
+        } @else {
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+        }
+      </button>
+    </div>
+  </nav>
+
+  <div class="pf-wrap">
+
+    @if (errorMessage()) {
+      <div class="pf-alert pf-alert-err" style="margin-bottom:18px;" [@alertPop]>
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        {{ errorMessage() }}
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="pf-alert pf-alert-ok" style="margin-bottom:18px;" [@successPop]>
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        {{ successMessage() }}
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="pf-summary">
+        @for (i of [1,2,3]; track i) { <div class="pf-skel" style="height:70px;border-radius:12px;"></div> }
+      </div>
+      <div class="pf-skel" style="height:520px;border-radius:14px;"></div>
+    } @else {
+
+      @if (rowData().length > 0) {
+        <div class="pf-summary">
+          <div class="pf-card-sm" style="padding:14px 16px;">
+            <p style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tm);margin:0 0 6px;">Total Transactions</p>
+            <p style="font-size:22px;font-weight:700;color:var(--tx);margin:0;line-height:1;">{{ rowData().length }}</p>
+          </div>
+          <div class="pf-card-sm" style="padding:14px 16px;">
+            <p style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tm);margin:0 0 6px;">Total Credited</p>
+            <p style="font-size:22px;font-weight:700;color:var(--green-t);margin:0;line-height:1;">
+              ₹{{ rowData().filter(t=>t.destWalletId===walletService.walletId()&&t.status==='SUCCESS').reduce((s,t)=>s+t.amount,0).toLocaleString('en-IN',{minimumFractionDigits:2}) }}
+            </p>
+          </div>
+          <div class="pf-card-sm" style="padding:14px 16px;">
+            <p style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--tm);margin:0 0 6px;">Total Debited</p>
+            <p style="font-size:22px;font-weight:700;color:var(--red-t);margin:0;line-height:1;">
+              ₹{{ rowData().filter(t=>t.sourceWalletId===walletService.walletId()&&t.status==='SUCCESS').reduce((s,t)=>s+t.amount,0).toLocaleString('en-IN',{minimumFractionDigits:2}) }}
+            </p>
+          </div>
+        </div>
+      }
+
+      @if (rowData().length === 0) {
+        <div class="pf-card pf-empty">
+          <div style="width:56px;height:56px;border-radius:16px;background:var(--surf2);display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
+            <svg width="24" height="24" fill="none" stroke="var(--tm)" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+          </div>
+          <p style="font-size:15px;font-weight:600;color:var(--ts);margin:0 0 5px;">No transactions yet</p>
+          <p style="font-size:13px;color:var(--tm);margin:0;">Your transaction history will appear here.</p>
+        </div>
+      } @else {
+        <div class="ag-theme-payflow" style="height:600px;">
+          <ag-grid-angular
+            [rowData]="rowData()"
+            [columnDefs]="colDefs"
+            [defaultColDef]="defaultColDef"
+            [pagination]="true"
+            [paginationPageSize]="10"
+            style="width:100%;height:100%;"
+          />
+        </div>
+      }
+
+    }
+  </div>
+</div>

@@ -1,0 +1,73 @@
+﻿services:
+  payflow-postgres:
+    image: postgres:16-alpine
+    container_name: payflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PAYFLOW_DB_NAME:?Set PAYFLOW_DB_NAME in .env}
+      POSTGRES_USER: ${PAYFLOW_DB_USERNAME:?Set PAYFLOW_DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${PAYFLOW_DB_PASSWORD:?Set PAYFLOW_DB_PASSWORD in .env}
+    ports:
+      - "5433:5432"
+    volumes:
+      - payflow-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payflow-net
+
+  payflow-redis:
+    image: redis:7-alpine
+    container_name: payflow-redis
+    restart: unless-stopped
+    ports:
+      - "6381:6379"
+    volumes:
+      - payflow-redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - payflow-net
+
+  payflow-kafka:
+    image: apache/kafka:4.1.1
+    container_name: payflow-kafka
+    restart: unless-stopped
+    ports:
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9094,CONTROLLER://:9095
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@payflow-kafka:9095
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_MIN_INSYNC_REPLICAS: 1
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - payflow-kafka-data:/var/lib/kafka/data
+    networks:
+      - payflow-net
+
+volumes:
+  payflow-postgres-data:
+  payflow-redis-data:
+  payflow-kafka-data:
+
+networks:
+  payflow-net:
+    name: payflow-net
+    driver: bridge

@@ -1,0 +1,118 @@
+<div class="pf-page" style="display:flex;flex-direction:column;min-height:100vh;">
+
+  <nav class="pf-nav" aria-label="Page navigation">
+    <div class="pf-nav-inner">
+      <a routerLink="/dashboard" class="pf-back" aria-label="Back to Dashboard">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+        Dashboard
+      </a>
+      <button class="pf-toggle" (click)="themeService.toggle()" [attr.aria-label]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
+        @if (themeService.isDark()) {
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          </svg>
+        } @else {
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+        }
+      </button>
+    </div>
+  </nav>
+
+  <div class="pf-form-page">
+    <div class="pf-form-wrap">
+
+      <header class="pf-form-header">
+        <div class="pf-form-icon" style="background:var(--green-m);" aria-hidden="true">
+          <svg width="22" height="22" fill="none" stroke="var(--green)" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="pf-form-title">Add Money</h1>
+          <p class="pf-form-sub">Top up your PayFlow wallet</p>
+        </div>
+      </header>
+
+      <div class="pf-card" style="padding:28px;">
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate style="display:flex;flex-direction:column;gap:22px;">
+
+          <div aria-live="polite" aria-atomic="true">
+            @if (errorMessage()) {
+              <div class="pf-alert pf-alert-err" role="alert" [@alertPop]>
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>
+                </svg>
+                {{ errorMessage() }}
+              </div>
+            }
+            @if (successMessage()) {
+              <div class="pf-alert pf-alert-ok" role="status" [@successPop]>
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                {{ successMessage() }}
+              </div>
+            }
+          </div>
+
+          <div>
+            <label class="pf-label" for="topup-amount">Amount</label>
+            <div class="pf-field">
+              <span class="pf-amount-prefix" aria-hidden="true">₹</span>
+              <input id="topup-amount" type="number" formControlName="amount"
+                placeholder="0.00" min="1"
+                class="pf-input-lg"
+                [attr.aria-invalid]="form.get('amount')?.invalid && form.get('amount')?.touched ? 'true' : null"
+                aria-describedby="topup-amount-err"
+                aria-label="Amount in rupees"/>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;" role="group" aria-label="Quick amount presets">
+              @for (amt of [500,1000,2000,5000]; track amt) {
+                <button type="button" (click)="form.get('amount')?.setValue(amt)" class="pf-chip" [attr.aria-label]="'Set amount to ₹' + amt">₹{{ amt }}</button>
+              }
+            </div>
+            @if (form.get('amount')?.invalid && form.get('amount')?.touched) {
+              <p id="topup-amount-err" class="pf-field-err" role="alert">
+                <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg>
+                Enter an amount greater than ₹0
+              </p>
+            }
+          </div>
+
+          <div>
+            <label class="pf-label" for="topup-source">Payment method</label>
+            <div class="pf-field">
+              <svg class="pf-field-ico" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+              </svg>
+              <select id="topup-source" formControlName="source" class="pf-select pf-input-ico" style="padding-right:36px;">
+                @for (s of sources; track s) {
+                  <option [value]="s">{{ s.replace('_',' ') }}</option>
+                }
+              </select>
+              <svg style="position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--tm);" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </div>
+          </div>
+
+          <button type="submit" [disabled]="loading()" class="pf-btn pf-btn-full" [attr.aria-busy]="loading()">
+            @if (loading()) {
+              <span class="pf-spin" aria-hidden="true"></span> Processing…
+            } @else {
+              Add Money
+            }
+          </button>
+
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>

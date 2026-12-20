@@ -1,0 +1,151 @@
+<div class="pf-auth">
+
+  <!-- LEFT BRAND PANEL -->
+  <div class="pf-auth-brand" aria-hidden="true">
+    <div class="pf-auth-brand-blob1"></div>
+    <div class="pf-auth-brand-blob2"></div>
+
+    <div style="position:relative;z-index:1;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;">
+          <svg width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+          </svg>
+        </div>
+        <span style="font-size:18px;font-weight:800;color:#fff;letter-spacing:-.3px;">PayFlow</span>
+      </div>
+    </div>
+
+    <div style="position:relative;z-index:1;">
+      <h2 style="font-size:32px;font-weight:800;color:#fff;letter-spacing:-.6px;line-height:1.2;margin:0 0 16px;">
+        Money moves<br>at your speed.
+      </h2>
+      <p style="font-size:15px;color:rgba(255,255,255,.65);line-height:1.75;margin:0 0 36px;max-width:320px;">
+        Send, receive, and manage your money with a wallet built for the modern world.
+      </p>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:14px;padding:0;margin:0;">
+        @for (feat of [
+          {icon:'⚡', text:'Instant transfers, zero delays'},
+          {icon:'🔒', text:'256-bit encrypted & secure'},
+          {icon:'🌐', text:'Available 24/7, always on'}
+        ]; track feat.text) {
+          <li style="display:flex;align-items:center;gap:12px;">
+            <span style="font-size:18px;" aria-hidden="true">{{ feat.icon }}</span>
+            <span style="font-size:14px;color:rgba(255,255,255,.75);">{{ feat.text }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div style="position:relative;z-index:1;">
+      <p style="font-size:12px;color:rgba(255,255,255,.3);">© 2025 PayFlow. All rights reserved.</p>
+    </div>
+  </div>
+
+  <!-- RIGHT FORM PANEL -->
+  <div class="pf-auth-form-side">
+
+    <div style="position:absolute;top:20px;right:20px;">
+      <button class="pf-toggle" (click)="themeService.toggle()" [attr.aria-label]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
+        @if (themeService.isDark()) {
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+          </svg>
+        } @else {
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+        }
+      </button>
+    </div>
+
+    <div style="width:100%;max-width:400px;">
+      <div style="margin-bottom:32px;">
+        <h1 style="font-size:26px;font-weight:700;color:var(--tx);margin:0 0 8px;letter-spacing:-.4px;">Welcome back</h1>
+        <p style="font-size:14px;color:var(--ts);margin:0;line-height:1.6;">Sign in to your PayFlow account</p>
+      </div>
+
+      <div class="pf-card" style="padding:28px 28px 24px;">
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate style="display:flex;flex-direction:column;gap:20px;">
+
+          <div aria-live="polite" aria-atomic="true">
+            @if (errorMessage()) {
+              <div class="pf-alert pf-alert-err" role="alert" [@alertPop]>
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>
+                </svg>
+                {{ errorMessage() }}
+              </div>
+            }
+          </div>
+
+          <div>
+            <label class="pf-label" for="login-email">Email address</label>
+            <div class="pf-field">
+              <svg class="pf-field-ico" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+              </svg>
+              <input id="login-email" type="email" formControlName="email"
+                placeholder="you@example.com"
+                class="pf-input pf-input-ico"
+                autocomplete="email"
+                [attr.aria-invalid]="form.get('email')?.invalid && form.get('email')?.touched ? 'true' : null"
+                aria-describedby="login-email-err"/>
+            </div>
+            @if (form.get('email')?.invalid && form.get('email')?.touched) {
+              <p id="login-email-err" class="pf-field-err" role="alert">
+                <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg>
+                Enter a valid email address
+              </p>
+            }
+          </div>
+
+          <div>
+            <label class="pf-label" for="login-password">Password</label>
+            <div class="pf-field">
+              <svg class="pf-field-ico" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+              </svg>
+              <input id="login-password" type="password" formControlName="password"
+                placeholder="Your password"
+                class="pf-input pf-input-ico"
+                autocomplete="current-password"
+                [attr.aria-invalid]="form.get('password')?.invalid && form.get('password')?.touched ? 'true' : null"
+                aria-describedby="login-password-err"/>
+            </div>
+            @if (form.get('password')?.invalid && form.get('password')?.touched) {
+              <p id="login-password-err" class="pf-field-err" role="alert">
+                <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg>
+                Password is required
+              </p>
+            }
+          </div>
+
+          <button type="submit" [disabled]="loading()" class="pf-btn pf-btn-full" style="margin-top:4px;" [attr.aria-busy]="loading()">
+            @if (loading()) {
+              <span class="pf-spin" aria-hidden="true"></span> Signing in…
+            } @else {
+              Sign in
+            }
+          </button>
+
+        </form>
+
+        <div class="pf-divider" style="margin:22px 0;" aria-hidden="true">or</div>
+
+        <p style="text-align:center;font-size:13.5px;color:var(--ts);margin:0;">
+          No account?
+          <a routerLink="/register" style="color:var(--accent);font-weight:600;text-decoration:none;margin-left:4px;">Create one →</a>
+        </p>
+      </div>
+
+      <p style="text-align:center;font-size:12px;color:var(--tm);margin-top:20px;display:flex;align-items:center;justify-content:center;gap:5px;">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        Secured with 256-bit encryption
+      </p>
+    </div>
+  </div>
+
+</div>

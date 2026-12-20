@@ -1,0 +1,889 @@
+<div class="pf-page" style="padding-bottom:48px;">
+
+  <!-- NAV -->
+  <nav class="pf-nav">
+    <div class="pf-nav-inner">
+
+      <!-- Logo -->
+      <div class="pf-logo">
+        <div class="pf-logo-mark">
+          <svg width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+          </svg>
+        </div>
+        <span class="pf-logo-name">PayFlow</span>
+      </div>
+
+      <!-- Search bar -->
+      <div class="pf-nav-search">
+        <svg class="pf-nav-search-ico" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input class="pf-nav-search-input" type="text" placeholder="Search transactions, actions…"
+          [(ngModel)]="navSearch" (focus)="searchFocused.set(true)" (blur)="searchFocused.set(false)"/>
+        @if (navSearch) {
+          <button class="pf-nav-search-clear" (click)="navSearch=''">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        }
+      </div>
+
+      <!-- Right controls -->
+      <div class="pf-nav-right">
+
+        <!-- Theme toggle -->
+        <button class="pf-nav-icon-btn" (click)="themeService.toggle()" [title]="themeService.isDark()?'Light mode':'Dark mode'">
+          @if (themeService.isDark()) {
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            </svg>
+          } @else {
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+            </svg>
+          }
+        </button>
+
+        <!-- Notifications -->
+        <div class="pf-nav-notif-wrap">
+          <button class="pf-nav-icon-btn" (click)="notifOpen.set(!notifOpen())" [class.active]="notifOpen()">
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+            </svg>
+            @if (unreadNotifs > 0) {
+              <span class="pf-nav-notif-dot">{{ unreadNotifs }}</span>
+            }
+          </button>
+          @if (notifOpen()) {
+            <div class="pf-nav-dropdown pf-nav-notif-panel" [@alertPop]>
+              <div class="pf-nav-dropdown-hd">
+                <span>Notifications</span>
+                <button class="pf-nav-dropdown-clear" (click)="clearNotifs()">Mark all read</button>
+              </div>
+              @for (n of notifications; track n.id) {
+                <div class="pf-nav-notif-item" [class.unread]="!n.read">
+                  <div class="pf-nav-notif-ico" [style.background]="n.color + '22'" [style.color]="n.color">{{ n.icon }}</div>
+                  <div class="pf-nav-notif-body">
+                    <p class="pf-nav-notif-title">{{ n.title }}</p>
+                    <p class="pf-nav-notif-time">{{ n.time }}</p>
+                  </div>
+                  @if (!n.read) { <span class="pf-nav-notif-badge"></span> }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Profile menu -->
+        <div class="pf-nav-profile-wrap">
+          <button class="pf-nav-avatar" (click)="profileOpen.set(!profileOpen())" [class.active]="profileOpen()">
+            <span class="pf-nav-avatar-initials">{{ userInitials }}</span>
+            <svg class="pf-nav-avatar-chevron" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          @if (profileOpen()) {
+            <div class="pf-nav-dropdown pf-nav-profile-panel" [@alertPop]>
+              <div class="pf-nav-profile-header">
+                <div class="pf-nav-avatar-lg">{{ userInitials }}</div>
+                <div>
+                  <p class="pf-nav-profile-name">{{ authService.currentUser()?.name }}</p>
+                  <p class="pf-nav-profile-email">{{ authService.currentUser()?.email }}</p>
+                </div>
+              </div>
+              <div class="pf-nav-dropdown-divider"></div>
+              <button class="pf-nav-menu-item" (click)="profileOpen.set(false)">
+                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                Profile
+              </button>
+              <button class="pf-nav-menu-item" (click)="themeService.toggle(); profileOpen.set(false)">
+                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"/><circle cx="12" cy="12" r="4"/></svg>
+                {{ themeService.isDark() ? 'Light Mode' : 'Dark Mode' }}
+              </button>
+              <div class="pf-nav-dropdown-divider"></div>
+              <button class="pf-nav-menu-item pf-nav-menu-danger" (click)="logout()">
+                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                Sign out
+              </button>
+            </div>
+          }
+        </div>
+
+      </div>
+    </div>
+  </nav>
+
+  <div class="pf-wrap">
+
+    @if (loading()) {
+      <!-- SKELETON -->
+      <div class="db-skel" style="margin-bottom:6px;">
+        <div class="pf-skel db-c12" style="height:20px;width:180px;"></div>
+      </div>
+      <div class="db-skel">
+        @for (i of [1,2,3,4]; track i) {
+          <div class="pf-skel db-c3" style="height:110px;border-radius:14px;"></div>
+        }
+      </div>
+      <div class="db-skel">
+        <div class="pf-skel db-c12" style="height:200px;border-radius:20px;"></div>
+      </div>
+      <div class="db-skel">
+        <div class="pf-skel db-c5" style="height:180px;border-radius:14px;"></div>
+        <div class="pf-skel db-c4" style="height:180px;border-radius:14px;"></div>
+        <div class="pf-skel db-c3" style="height:180px;border-radius:14px;"></div>
+      </div>
+      <div class="db-skel">
+        <div class="pf-skel db-c7" style="height:160px;border-radius:14px;"></div>
+        <div class="pf-skel db-c5" style="height:160px;border-radius:14px;"></div>
+      </div>
+
+    } @else if (!walletService.walletId()) {
+      <!-- NO WALLET -->
+      <div style="display:flex;align-items:center;justify-content:center;min-height:60vh;">
+        <div class="pf-card pf-in" style="padding:52px 40px;text-align:center;max-width:420px;width:100%;">
+          <div style="width:56px;height:56px;border-radius:16px;background:var(--accent-m);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;">
+            <svg width="24" height="24" fill="none" stroke="var(--accent)" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+            </svg>
+          </div>
+          <h2 style="font-size:19px;font-weight:700;color:var(--tx);margin:0 0 8px;">Set up your wallet</h2>
+          <p style="font-size:13px;color:var(--ts);margin:0 0 24px;line-height:1.7;">Create a wallet to send, receive, and track your money in one place.</p>
+          <button (click)="onCreateWallet()" [disabled]="creatingWallet()" class="pf-btn pf-btn-full">
+            @if (creatingWallet()) {
+              <span class="pf-spin"></span> Creating...
+            } @else {
+              Create Wallet
+            }
+          </button>
+        </div>
+      </div>
+
+    } @else {
+
+      <!-- GREETING -->
+      <div class="db-greeting pf-in">
+        <div>
+          <p class="db-greeting-eyebrow">Welcome back</p>
+          <h1 class="db-greeting-name">{{ authService.currentUser()?.name }}</h1>
+        </div>
+        <span class="db-greeting-date">{{ lastUpdated() | date:'EEE, dd MMM yyyy' }}</span>
+      </div>
+
+      <!-- SUMMARY CARDS -->
+      <div class="db-sc-grid" style="margin-bottom:14px;" [@cardStagger]="summaryCards.length">
+        @for (card of summaryCards; track card.label; let i = $index) {
+          <div class="db-sc" [class]="'db-sc-' + card.theme" [@cardReveal]>
+
+            <!-- top row: icon + trend badge -->
+            <div class="db-sc-top">
+              <div class="db-sc-ico" [class]="'db-sc-ico-' + card.theme">
+                @if (card.icon === 'in') {
+                  <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                  </svg>
+                } @else if (card.icon === 'out') {
+                  <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+                  </svg>
+                } @else if (card.icon === 'net') {
+                  <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                  </svg>
+                } @else {
+                  <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                }
+              </div>
+              <!-- trend badge -->
+              <div class="db-sc-badge" [class]="'db-sc-badge-' + card.trend">
+                @if (card.trend === 'up') {
+                  <svg width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/>
+                  </svg>
+                } @else {
+                  <svg width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                  </svg>
+                }
+                {{ card.pct }}%
+              </div>
+            </div>
+
+            <!-- label -->
+            <p class="db-sc-lbl">{{ card.label }}</p>
+
+            <!-- animated counter value -->
+            <div class="db-sc-val">
+              @if (card.suffix === '%') {
+                {{ displayValues()[i] | number:'1.0-0' }}<span class="db-sc-val-suffix">%</span>
+              } @else {
+                <span class="db-sc-val-prefix">₹</span>{{ displayValues()[i] | number:'1.0-0' }}
+              }
+            </div>
+
+            <!-- trend indicator row -->
+            <div class="db-sc-trend">
+              <span class="db-sc-trend-arrow" [class]="'db-sc-trend-' + card.trend">
+                @if (card.trend === 'up') {
+                  <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/>
+                  </svg>
+                } @else {
+                  <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                  </svg>
+                }
+              </span>
+              <span class="db-sc-trend-txt" [class]="'db-sc-trend-' + card.trend">
+                {{ card.trend === 'up' ? 'Trending up' : 'Trending down' }}
+              </span>
+            </div>
+
+            <!-- progress bar -->
+            <div class="db-sc-bar-track">
+              <div class="db-sc-bar-fill" [class]="'db-sc-bar-' + card.theme" [style.width.%]="card.pct"></div>
+            </div>
+
+          </div>
+        }
+      </div>
+
+      <!-- HERO WALLET CARD — premium full-width -->
+      <div class="db-hero" style="margin-bottom:14px;" [@cardReveal]>
+
+        <!-- layered background -->
+        <div class="db-hero-layer1"></div>
+        <div class="db-hero-layer2"></div>
+        <div class="db-hero-noise"></div>
+        <div class="db-hero-orb1"></div>
+        <div class="db-hero-orb2"></div>
+        <div class="db-hero-orb3"></div>
+        <div class="db-hero-shimmer"></div>
+
+        <!-- content -->
+        <div class="db-hero-inner">
+
+          <!-- LEFT: balance panel -->
+          <div class="db-hero-main">
+
+            <!-- top bar: brand + status + chip -->
+            <div class="db-hero-top">
+              <div class="db-hero-brand">
+                <div class="db-hero-brand-ico">
+                  <svg width="14" height="14" fill="none" stroke="#fff" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                  </svg>
+                </div>
+                <span class="db-hero-brand-name">PayFlow Wallet</span>
+              </div>
+              <div class="db-hero-top-right">
+                <div class="db-hero-status">
+                  <span class="db-hero-status-dot"></span>
+                  Active
+                </div>
+                <div class="db-hero-chip">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2">
+                    <rect x="2" y="2" width="20" height="20" rx="4"/>
+                    <path d="M8 2v20M16 2v20M2 8h20M2 16h20"/>
+                  </svg>
+                  {{ currency() }}
+                </div>
+              </div>
+            </div>
+
+            <!-- balance block -->
+            <div class="db-hero-bal-wrap">
+              <p class="db-hero-bal-lbl">Available Balance</p>
+              <div class="db-hero-bal-row">
+                <div class="db-hero-bal" [class.db-hero-bal-hidden]="!balanceVisible()">
+                  @if (balanceVisible()) {
+                    <span class="db-hero-bal-sym">₹</span><span class="db-hero-bal-int">{{ (balance() ?? 0) | number:'1.0-0' }}</span><span class="db-hero-bal-dec">.{{ ((balance() ?? 0) % 1).toFixed(2).slice(2) }}</span>
+                  } @else {
+                    <span class="db-hero-bal-sym">₹</span><span class="db-hero-bal-int">••••••</span>
+                  }
+                </div>
+                <button class="db-hero-vis" (click)="toggleBalance()" [title]="balanceVisible() ? 'Hide balance' : 'Show balance'" aria-label="Toggle balance visibility">
+                  @if (balanceVisible()) {
+                    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                  } @else {
+                    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                    </svg>
+                  }
+                </button>
+              </div>
+            </div>
+
+            <!-- bottom bar: wallet ID + last updated -->
+            <div class="db-hero-footer">
+              <div class="db-hero-id-pill">
+                <svg width="10" height="10" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+                </svg>
+                <span class="db-hero-id-val">{{ walletService.walletId()?.slice(0,8) }}…{{ walletService.walletId()?.slice(-6) }}</span>
+                <button class="db-hero-copy" (click)="copyWalletId()" [title]="copied() ? 'Copied!' : 'Copy wallet ID'" aria-label="Copy wallet ID">
+                  @if (copied()) {
+                    <svg width="11" height="11" fill="none" stroke="#6ee7b7" stroke-width="2.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                    </svg>
+                  } @else {
+                    <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <rect x="9" y="9" width="13" height="13" rx="2"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                    </svg>
+                  }
+                </button>
+                @if (copied()) {
+                  <span class="db-hero-copy-toast" [@alertPop]>Copied!</span>
+                }
+              </div>
+              @if (lastUpdated()) {
+                <div class="db-hero-updated">
+                  <span class="db-hero-updated-dot"></span>
+                  <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                  Updated {{ lastUpdated() | date:'HH:mm:ss' }}
+                </div>
+              }
+            </div>
+
+          </div>
+
+          <!-- RIGHT: glassmorphism stat panels -->
+          <div class="db-hero-stats">
+
+            <div class="db-hero-stat">
+              <div class="db-hero-stat-ico db-hero-stat-ico-green">
+                <svg width="14" height="14" fill="none" stroke="#6ee7b7" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                </svg>
+              </div>
+              <p class="db-hero-stat-lbl">Money In</p>
+              <p class="db-hero-stat-val db-hero-stat-val-green">₹{{ totalIn.toLocaleString('en-IN',{minimumFractionDigits:2}) }}</p>
+              <div class="db-hero-stat-bar"><div class="db-hero-stat-bar-fill db-hero-stat-bar-green" [style.width.%]="totalIn + totalOut > 0 ? (totalIn/(totalIn+totalOut))*100 : 0"></div></div>
+            </div>
+
+            <div class="db-hero-stat">
+              <div class="db-hero-stat-ico db-hero-stat-ico-red">
+                <svg width="14" height="14" fill="none" stroke="#fca5a5" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/>
+                </svg>
+              </div>
+              <p class="db-hero-stat-lbl">Money Out</p>
+              <p class="db-hero-stat-val db-hero-stat-val-red">₹{{ totalOut.toLocaleString('en-IN',{minimumFractionDigits:2}) }}</p>
+              <div class="db-hero-stat-bar"><div class="db-hero-stat-bar-fill db-hero-stat-bar-red" [style.width.%]="totalIn + totalOut > 0 ? (totalOut/(totalIn+totalOut))*100 : 0"></div></div>
+            </div>
+
+            <div class="db-hero-stat">
+              <div class="db-hero-stat-ico db-hero-stat-ico-indigo">
+                <svg width="14" height="14" fill="none" stroke="#a5b4fc" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                </svg>
+              </div>
+              <p class="db-hero-stat-lbl">Net Flow</p>
+              <p class="db-hero-stat-val" [class]="totalIn - totalOut >= 0 ? 'db-hero-stat-val-green' : 'db-hero-stat-val-red'">
+                {{ totalIn - totalOut >= 0 ? '+' : '' }}₹{{ (totalIn - totalOut).toLocaleString('en-IN',{minimumFractionDigits:2}) }}
+              </p>
+              <div class="db-hero-stat-bar"><div class="db-hero-stat-bar-fill" [class]="totalIn - totalOut >= 0 ? 'db-hero-stat-bar-green' : 'db-hero-stat-bar-red'" style="width:60%"></div></div>
+            </div>
+
+            <div class="db-hero-stat">
+              <div class="db-hero-stat-ico db-hero-stat-ico-cyan">
+                <svg width="14" height="14" fill="none" stroke="#67e8f9" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                </svg>
+              </div>
+              <p class="db-hero-stat-lbl">Transactions</p>
+              <p class="db-hero-stat-val db-hero-stat-val-cyan">{{ recentTxns().length }}</p>
+              <div class="db-hero-stat-bar"><div class="db-hero-stat-bar-fill db-hero-stat-bar-cyan" [style.width.%]="Math.min(100, recentTxns().length * 10)"></div></div>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+
+      <!-- BOTTOM GRID — 12-col responsive, equal-height rows -->
+      <div class="db-grid" style="align-items:stretch;">
+
+        <!-- Row 1: Quick Actions (4) | Insights (4) | Account (4) -->
+
+        <!-- Quick Actions: 4 cols -->
+        <div class="db-c4" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Quick Actions</p>
+            </div>
+            <div class="db-actions">
+              <a routerLink="/topup" class="db-action green" (click)="onActionClick($event)">
+                <div class="db-action-ico ico-green">
+                  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="db-action-lbl">Add Money</p>
+                  <p class="db-action-sub">Top up wallet</p>
+                </div>
+              </a>
+              <a routerLink="/transfer" class="db-action accent" (click)="onActionClick($event)">
+                <div class="db-action-ico ico-accent">
+                  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="db-action-lbl">Send Money</p>
+                  <p class="db-action-sub">Transfer funds</p>
+                </div>
+              </a>
+              <a routerLink="/pay" class="db-action violet" (click)="onActionClick($event)">
+                <div class="db-action-ico ico-violet">
+                  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="db-action-lbl">Pay Merchant</p>
+                  <p class="db-action-sub">Make payment</p>
+                </div>
+              </a>
+              <a routerLink="/history" class="db-action cyan" (click)="onActionClick($event)">
+                <div class="db-action-ico ico-cyan">
+                  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="db-action-lbl">History</p>
+                  <p class="db-action-sub">All transactions</p>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Insights: 4 cols -->
+        <div class="db-c4" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Insights</p>
+            </div>
+            <div class="db-insights">
+              <div class="db-insight">
+                <div class="db-insight-dot" style="background:var(--green);"></div>
+                <p class="db-insight-txt">
+                  <strong>₹{{ totalIn.toLocaleString('en-IN',{minimumFractionDigits:2}) }}</strong> received across recent transactions.
+                </p>
+              </div>
+              <div class="db-insight">
+                <div class="db-insight-dot" style="background:var(--red);"></div>
+                <p class="db-insight-txt">
+                  <strong>₹{{ totalOut.toLocaleString('en-IN',{minimumFractionDigits:2}) }}</strong> spent in recent activity.
+                </p>
+              </div>
+              <div class="db-insight">
+                <div class="db-insight-dot" style="background:var(--accent);"></div>
+                <p class="db-insight-txt">
+                  Net flow: <strong [style.color]="totalIn - totalOut >= 0 ? 'var(--green-t)' : 'var(--red-t)'">
+                    {{ totalIn - totalOut >= 0 ? '+' : '' }}₹{{ (totalIn - totalOut).toLocaleString('en-IN',{minimumFractionDigits:2}) }}
+                  </strong>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Account Details: 4 cols -->
+        <div class="db-c4" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Account</p>
+              <span class="pf-verified" style="margin-top:0;">
+                <svg width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                </svg>
+                Active
+              </span>
+            </div>
+            <div style="padding:0 16px 14px;flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+              <div class="pf-stat-row">
+                <span style="font-size:11.5px;color:var(--tm);flex:1;">Holder</span>
+                <span style="font-size:12px;font-weight:600;color:var(--tx);">{{ authService.currentUser()?.name }}</span>
+              </div>
+              <div class="pf-stat-row">
+                <span style="font-size:11.5px;color:var(--tm);flex:1;">Currency</span>
+                <span style="font-size:12px;font-weight:600;color:var(--tx);">{{ currency() }}</span>
+              </div>
+              <div class="pf-stat-row">
+                <span style="font-size:11.5px;color:var(--tm);flex:1;">Wallet ID</span>
+                <span style="font-size:10.5px;font-family:monospace;color:var(--ts);background:var(--surf2);padding:2px 7px;border-radius:5px;border:1px solid var(--border);">
+                  {{ walletService.walletId()?.slice(0,6) }}...
+                </span>
+              </div>
+              <div class="pf-stat-row">
+                <span style="font-size:11.5px;color:var(--tm);flex:1;">Balance</span>
+                <span style="font-size:12px;font-weight:700;color:var(--tx);">₹{{ balance()?.toLocaleString('en-IN',{minimumFractionDigits:2}) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Recent Activity (7) | Spending Breakdown (5) -->
+
+        <!-- Recent Activity: 7 cols, scrollable -->
+        <div class="db-c7" [@cardReveal]>
+          <div class="db-widget db-txn-widget">
+            <div class="db-widget-hd">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <p class="db-widget-title">Recent Activity</p>
+                <span class="db-txn-count">{{ recentTxns().length }}</span>
+              </div>
+              <a routerLink="/history" class="db-widget-link">View all →</a>
+            </div>
+            <div class="db-txn-scroll">
+              <div class="db-txn-list" [@listStagger]="recentTxns().length">
+                @if (recentTxns().length === 0) {
+                  <div class="db-txn-empty" [@alertPop]>
+                    <svg width="32" height="32" fill="none" stroke="var(--border2)" stroke-width="1.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                    No transactions yet
+                  </div>
+                } @else {
+                  @for (txn of recentTxns(); track txn.transactionId) {
+                    <div class="db-txn" [@listItem]>
+                      <div class="db-txn-ico" [class]="txnIcon(txn.type)">
+                        @if (txn.type === 'TOPUP') {
+                          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        } @else if (txn.type === 'TRANSFER') {
+                          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                        } @else if (txn.type === 'PAYMENT') {
+                          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                        } @else {
+                          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                        }
+                      </div>
+                      <div class="db-txn-meta">
+                        <p class="db-txn-name">{{ txnCounterparty(txn) }}</p>
+                        <p class="db-txn-date">
+                          <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                          </svg>
+                          {{ txn.createdAt | date:'dd MMM · HH:mm' }}
+                        </p>
+                      </div>
+                      <div class="db-txn-right">
+                        <span class="db-txn-amt" [style.color]="isCredit(txn) ? 'var(--green-t)' : 'var(--red-t)'">
+                          {{ isCredit(txn) ? '+' : '-' }}₹{{ txn.amount.toLocaleString('en-IN',{minimumFractionDigits:2}) }}
+                        </span>
+                        <span class="db-txn-status" [class]="'db-txn-status-' + txn.status.toLowerCase()">
+                          {{ txn.status | titlecase }}
+                        </span>
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Spending Breakdown: 5 cols -->
+        <div class="db-c5" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Spending Breakdown</p>
+              <span style="font-size:11px;color:var(--tm);">Recent txns</span>
+            </div>
+
+            <!-- DONUT CHART -->
+            @let bd = txnTypeBreakdown;
+            @let grandTotal = bd[0].amt + bd[1].amt + bd[2].amt + bd[3].amt;
+            <div class="db-donut-wrap">
+              <svg class="db-donut-svg" width="110" height="110" viewBox="0 0 110 110">
+                <!-- track ring -->
+                <circle cx="55" cy="55" r="40" fill="none" stroke="var(--surf3)" stroke-width="10"/>
+                <!-- segments: circumference = 2π×40 ≈ 251.33 -->
+                @let c = 251.33;
+                @let seg0 = grandTotal > 0 ? (bd[0].amt / grandTotal) * c : 0;
+                @let seg1 = grandTotal > 0 ? (bd[1].amt / grandTotal) * c : 0;
+                @let seg2 = grandTotal > 0 ? (bd[2].amt / grandTotal) * c : 0;
+                @let seg3 = grandTotal > 0 ? (bd[3].amt / grandTotal) * c : 0;
+                @let off0 = 0;
+                @let off1 = seg0;
+                @let off2 = seg0 + seg1;
+                @let off3 = seg0 + seg1 + seg2;
+                <!-- Transfers -->
+                <circle class="db-donut-seg" cx="55" cy="55" r="40"
+                  fill="none" stroke="#6366f1" stroke-width="10"
+                  [attr.stroke-dasharray]="seg0 + ' ' + (c - seg0)"
+                  [attr.stroke-dashoffset]="c * 0.25 - off0"
+                  stroke-linecap="round"/>
+                <!-- Payments -->
+                <circle class="db-donut-seg" cx="55" cy="55" r="40"
+                  fill="none" stroke="#8b5cf6" stroke-width="10"
+                  [attr.stroke-dasharray]="seg1 + ' ' + (c - seg1)"
+                  [attr.stroke-dashoffset]="c * 0.25 - off1"
+                  stroke-linecap="round"/>
+                <!-- Top-ups -->
+                <circle class="db-donut-seg" cx="55" cy="55" r="40"
+                  fill="none" stroke="#10b981" stroke-width="10"
+                  [attr.stroke-dasharray]="seg2 + ' ' + (c - seg2)"
+                  [attr.stroke-dashoffset]="c * 0.25 - off2"
+                  stroke-linecap="round"/>
+                <!-- Refunds -->
+                <circle class="db-donut-seg" cx="55" cy="55" r="40"
+                  fill="none" stroke="#06b6d4" stroke-width="10"
+                  [attr.stroke-dasharray]="seg3 + ' ' + (c - seg3)"
+                  [attr.stroke-dashoffset]="c * 0.25 - off3"
+                  stroke-linecap="round"/>
+              </svg>
+              <!-- center label -->
+              <div class="db-donut-center">
+                <span class="db-donut-total-lbl">Total</span>
+                <span class="db-donut-total-val">₹{{ grandTotal.toLocaleString('en-IN',{maximumFractionDigits:0}) }}</span>
+              </div>
+            </div>
+
+            <!-- BARS -->
+            <div class="db-bars">
+              @for (item of txnTypeBreakdown; track item.type) {
+                <div class="db-bar-row">
+                  <div class="db-bar-ico" [style.background]="item.colorRaw + '22'" [style.color]="item.colorRaw">
+                    @if (item.type === 'TRANSFER') {
+                      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                    } @else if (item.type === 'PAYMENT') {
+                      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                    } @else if (item.type === 'TOPUP') {
+                      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    } @else {
+                      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                    }
+                  </div>
+                  <div class="db-bar-body">
+                    <div class="db-bar-top">
+                      <span class="db-bar-lbl">{{ item.label }}</span>
+                      <span class="db-bar-pct">{{ item.pct | number:'1.0-0' }}%</span>
+                    </div>
+                    <div class="db-bar-track">
+                      <div class="db-bar-fill" [style.width.%]="item.pct" [style.background]="item.colorRaw"></div>
+                    </div>
+                  </div>
+                  <span class="db-bar-val">₹{{ item.amt.toLocaleString('en-IN',{maximumFractionDigits:0}) }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Savings Goal | Security Score | Upcoming Bills | Rewards -->
+        <div class="db-c3" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Savings Goal</p>
+              <span class="db-sc-badge db-sc-badge-up">On track</span>
+            </div>
+            <div class="db-goal-wrap">
+              <div class="db-goal-top">
+                <div class="db-goal-ico">
+                  <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </div>
+                <span class="db-goal-pct">{{ savingsGoalPct }}%</span>
+              </div>
+              <p class="db-goal-lbl">Emergency Fund</p>
+              <div class="db-goal-vals">
+                <span class="db-goal-cur">&#8377;{{ savingsGoalCurrent.toLocaleString('en-IN') }}</span>
+                <span class="db-goal-sep">of</span>
+                <span class="db-goal-tgt">&#8377;{{ savingsGoalTarget.toLocaleString('en-IN') }}</span>
+              </div>
+              <div class="db-goal-track"><div class="db-goal-fill" [style.width.%]="savingsGoalPct"></div></div>
+              <p class="db-goal-sub">&#8377;{{ (savingsGoalTarget - savingsGoalCurrent).toLocaleString('en-IN') }} remaining</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="db-c3" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Security Score</p>
+              <span class="db-sc-badge" [class]="securityScore >= 80 ? 'db-sc-badge-up' : 'db-sc-badge-down'">{{ securityLabel }}</span>
+            </div>
+            <div class="db-sec-wrap">
+              <div class="db-sec-ring">
+                <svg width="80" height="80" viewBox="0 0 80 80" style="transform:rotate(-90deg)">
+                  <circle cx="40" cy="40" r="32" fill="none" stroke="var(--surf3)" stroke-width="7"/>
+                  <circle cx="40" cy="40" r="32" fill="none"
+                    [attr.stroke]="securityScore >= 80 ? '#10b981' : securityScore >= 60 ? '#f59e0b' : '#ef4444'"
+                    stroke-width="7" stroke-linecap="round"
+                    [attr.stroke-dasharray]="201.06"
+                    [attr.stroke-dashoffset]="201.06 * (1 - securityScore / 100)"
+                    style="transition:stroke-dashoffset 1s cubic-bezier(.22,1,.36,1)"/>
+                </svg>
+                <div class="db-sec-ring-center">
+                  <span class="db-sec-score">{{ securityScore }}</span>
+                  <span class="db-sec-max">/100</span>
+                </div>
+              </div>
+              <div class="db-sec-items">
+                @for (item of securityItems; track item.label) {
+                  <div class="db-sec-item">
+                    <span class="db-sec-item-dot" [style.background]="item.ok ? 'var(--green)' : 'var(--amber)'"></span>
+                    <span [class]="item.ok ? 'db-sec-item-ok' : 'db-sec-item-warn'">{{ item.label }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="db-c3" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Upcoming Bills</p>
+              <span style="font-size:11px;color:var(--tm);">This month</span>
+            </div>
+            <div class="db-bills-list">
+              @for (bill of upcomingBills; track bill.name) {
+                <div class="db-bill-row">
+                  <div class="db-bill-ico" [style.background]="bill.color + '22'">{{ bill.icon }}</div>
+                  <div class="db-bill-meta">
+                    <p class="db-bill-name">{{ bill.name }}</p>
+                    <p class="db-bill-due" [class.db-bill-urgent]="bill.urgent">Due {{ bill.due }}</p>
+                  </div>
+                  <span class="db-bill-amt">&#8377;{{ bill.amount.toLocaleString('en-IN') }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="db-c3" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Rewards</p>
+              <span class="db-sc-badge db-sc-badge-up">&#11088; Premium</span>
+            </div>
+            <div class="db-rewards-wrap">
+              <div class="db-rewards-hero">
+                <svg width="28" height="28" fill="none" stroke="var(--amber-t)" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+                <div>
+                  <p class="db-rewards-pts">{{ rewardPoints.toLocaleString() }}</p>
+                  <p class="db-rewards-lbl">Points earned</p>
+                </div>
+              </div>
+              <div class="db-rewards-items">
+                @for (r of rewardItems; track r.label) {
+                  <div class="db-rewards-item">
+                    <span>{{ r.icon }}</span>
+                    <span>{{ r.label }}</span>
+                    <span class="db-rewards-item-val">{{ r.value }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 4: Beneficiaries (6) | Active Card (6) -->
+        <div class="db-c6" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Recent Beneficiaries</p>
+              <a routerLink="/transfer" class="db-widget-link">Send money &#8594;</a>
+            </div>
+            <div class="db-bene-list">
+              @for (b of beneficiaries; track b.name) {
+                <div class="db-bene-row">
+                  <div class="db-bene-avatar" [style.background]="b.color">{{ b.initials }}</div>
+                  <div class="db-bene-meta">
+                    <p class="db-bene-name">{{ b.name }}</p>
+                    <p class="db-bene-last">Last sent &#8377;{{ b.lastAmt.toLocaleString('en-IN') }} &middot; {{ b.lastDate }}</p>
+                  </div>
+                  <a routerLink="/transfer" class="db-bene-send">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                    </svg>
+                  </a>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="db-c6" [@cardReveal]>
+          <div class="db-widget">
+            <div class="db-widget-hd">
+              <p class="db-widget-title">Active Card</p>
+              <span class="pf-verified" style="margin-top:0;">
+                <svg width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" d="M5 13l4 4L19 7"/>
+                </svg>
+                Verified
+              </span>
+            </div>
+            <div style="padding:14px 16px 16px;flex:1;display:flex;flex-direction:column;gap:14px;">
+              <div class="db-card-visual">
+                <div class="db-card-visual-chip">
+                  <svg width="22" height="18" viewBox="0 0 22 18" fill="none">
+                    <rect width="22" height="18" rx="3" fill="rgba(255,255,255,.25)"/>
+                    <line x1="0" y1="6" x2="22" y2="6" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
+                    <line x1="0" y1="12" x2="22" y2="12" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
+                    <line x1="7" y1="0" x2="7" y2="18" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
+                    <line x1="15" y1="0" x2="15" y2="18" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
+                  </svg>
+                </div>
+                <p class="db-card-visual-num">&bull;&bull;&bull;&bull; &nbsp;&bull;&bull;&bull;&bull; &nbsp;&bull;&bull;&bull;&bull; &nbsp;4291</p>
+                <div class="db-card-visual-footer">
+                  <div>
+                    <p class="db-card-visual-lbl">Card Holder</p>
+                    <p class="db-card-visual-val">{{ authService.currentUser()?.name }}</p>
+                  </div>
+                  <div>
+                    <p class="db-card-visual-lbl">Expires</p>
+                    <p class="db-card-visual-val">12/27</p>
+                  </div>
+                  <div class="db-card-visual-brand">VISA</div>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                @for (s of cardStats; track s.label) {
+                  <div style="text-align:center;padding:10px 8px;background:var(--surf2);border-radius:10px;border:1px solid var(--border);">
+                    <p style="font-size:14px;font-weight:800;color:var(--tx);margin:0 0 3px;letter-spacing:-.4px;">{{ s.value }}</p>
+                    <p style="font-size:10px;color:var(--tm);margin:0;font-weight:500;">{{ s.label }}</p>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="pf-alert pf-alert-err" style="margin-top:16px;" [@alertPop]>
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r=".5" fill="currentColor"/>
+        </svg>
+        {{ errorMessage() }}
+      </div>
+    }
+
+  </div>
+</div>
