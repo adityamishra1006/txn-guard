@@ -5,6 +5,7 @@ BOOTSTRAP_SERVER="${KAFKA_BOOTSTRAP_SERVER:-localhost:9092}"
 
 TOPICS=(
   "transactions.raw"
+  "transactions.validated"
   "transactions.rules-evaluated"
   "transactions.decisions"
   "alerts.events"

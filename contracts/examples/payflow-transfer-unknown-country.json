@@ -1,0 +1,17 @@
+{
+  "txnId": "550e8400-e29b-41d4-a716-446655440002",
+  "timestamp": "2026-12-19T10:30:00Z",
+  "type": "TRANSFER",
+  "channel": "WALLET",
+  "amount": 2500.00,
+  "currency": "INR",
+  "sourceAccountId": "acc-1001",
+  "destAccountId": "acc-2002",
+  "sourceCountry": "ZZ",
+  "destCountry": "ZZ",
+  "sourceBalanceBefore": 25000.00,
+  "sourceBalanceAfter": 22500.00,
+  "destBalanceBefore": 5000.00,
+  "destBalanceAfter": 7500.00,
+  "schemaVersion": "1.0"
+}

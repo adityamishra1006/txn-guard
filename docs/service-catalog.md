@@ -31,7 +31,7 @@ The platform uses a microservices architecture with Kafka-based asynchronous com
 |---|---:|---|
 | API Gateway | 8080 | Routing, authentication enforcement and rate limiting |
 | Auth Service | 8081 | Authentication, JWT issuance and user management |
-| Ingestion Service | 8082 | Transaction validation and Kafka publishing |
+| Ingestion Service | 8082 | Consumes raw transactions, validates and deduplicates events, and publishes validated or failed messages |
 | Rules Engine | 8083 | Real-time fraud rule evaluation |
 | Decision Service | 8084 | Combines rule score and ML probability |
 | Alert Service | 8085 | Fraud alert creation and resolution |
@@ -41,28 +41,32 @@ The platform uses a microservices architecture with Kafka-based asynchronous com
 
 ## 4. Transaction Processing Flow
 
-1. Transaction enters through the API Gateway.
-2. Ingestion Service validates the transaction.
-3. Raw transaction is published to Kafka.
-4. Rules Engine evaluates fraud rules.
-5. Rules Engine publishes the evaluated result.
-6. Decision Service requests ML scoring.
-7. Decision Service calculates the final fraud score.
-8. Alert Service creates alerts for REVIEW and BLOCK decisions.
-9. Query Service updates read models.
-10. Analysts access transaction and alert information through the dashboard.
+1. Transaction producers, such as PayFlow, publish incoming transactions to the `transactions.raw` Kafka topic.
+2. Ingestion Service consumes events from `transactions.raw`.
+3. Ingestion Service validates each transaction against the shared JSON Schema contract.
+4. Ingestion Service deduplicates transactions using `txnId`.
+5. Valid transactions are published to `transactions.validated`, keyed by `sourceAccountId`.
+6. Invalid or unprocessable messages are published to `transactions.dlq` with original Kafka metadata and original payload.
+7. Rules Engine consumes validated transactions and evaluates fraud rules.
+8. Rules Engine publishes evaluated results to `transactions.rules-evaluated`.
+9. Decision Service combines rule scores and ML probability to calculate the final fraud score.
+10. Alert Service creates alerts for REVIEW and BLOCK decisions.
+11. Query Service updates read models.
+12. Analysts access transaction and alert information through the dashboard.
 
 ## 5. Kafka Topics
 
 | Topic | Purpose |
 |---|---|
-| transactions.raw | Incoming transactions |
-| transactions.rules-evaluated | Rule evaluation results |
+| transactions.raw | Incoming transactions from producers |
+| transactions.validated | Schema-valid and deduplicated transactions |
+| transactions.rules-evaluated | Fraud rule evaluation results |
 | transactions.decisions | Final fraud decisions |
 | alerts.events | Alert lifecycle events |
 | transactions.dlq | Invalid or unprocessable messages |
 
 Configuration:
+
 - Partitions: 3
 - Replication factor: 1 (local development)
 - Decision and alert event retention: Infinite
@@ -91,11 +95,13 @@ Planned rules include:
 - NEW_BENEFICIARY_HIGH_VALUE
 - STRUCTURING
 
+Unknown country codes such as `ZZ` represent unknown or unavailable country information. They must not be treated as real countries or automatically classified as high-risk countries.
+
 ## 8. Decision Strategy
 
 The final score is calculated using:
 
-finalScore = (0.5 × ruleScore) + (0.5 × ML Probability × 100)
+`finalScore = (0.5 × ruleScore) + (0.5 × ML Probability × 100)`
 
 | Score | Decision |
 |---|---|
@@ -119,10 +125,13 @@ If ML scoring is unavailable or exceeds the configured latency threshold, the sy
 
 - Independent microservices.
 - Event-driven communication.
+- Kafka-first transaction ingestion.
 - At-least-once message delivery.
 - Idempotent transaction processing using txnId.
 - Database ownership per service.
 - Environment-based configuration.
 - No secrets committed to Git.
 - JSON Schema-based event contracts.
+- Original Kafka metadata and payload retained for failed messages.
+- Unknown country codes must not trigger country-based fraud rules.
 - Automated testing and CI pipelines.

@@ -8,6 +8,8 @@ EXAMPLES = ROOT / "examples"
 
 EXAMPLE_SCHEMA_MAP = {
     "normal-payment.json": "transaction-raw.schema.json",
+    "payflow-transfer-unknown-country.json": "transaction-raw.schema.json",
+    "ingestion-error-event.json": "error.schema.json",
     "high-value-risky-transfer.json": "transaction-raw.schema.json",
     "velocity-burst.json": "transaction-raw.schema.json",
     "rules-evaluated.json": "rules-evaluated.schema.json",

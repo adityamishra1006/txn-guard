@@ -1,0 +1,10 @@
+{
+  "code": "INVALID_TRANSACTION_PAYLOAD",
+  "message": "Transaction payload failed schema validation.",
+  "txnId": "550e8400-e29b-41d4-a716-446655440002",
+  "timestamp": "2026-12-19T10:30:05Z",
+  "originalTopic": "transactions.raw",
+  "originalPartition": 1,
+  "originalOffset": 125,
+  "originalPayload": "{\"txnId\":\"550e8400-e29b-41d4-a716-446655440002\",\"amount\":\"invalid\"}"
+}
