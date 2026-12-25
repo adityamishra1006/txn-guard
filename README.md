@@ -38,7 +38,7 @@ A transaction simulator is planned as another potential event source.
 | Security | Spring Security, JWT |
 | Messaging | Apache Kafka 4.1.1 |
 | Messaging Extensions | Kafka Streams (planned) |
-| Caching | Redis 7 |
+| Caching and Deduplication | Redis 7 |
 | Database | PostgreSQL 18 |
 | Machine Learning | Python 3.11, FastAPI, XGBoost |
 | Frontend | Angular |
@@ -87,7 +87,7 @@ The local infrastructure includes:
 |---|---:|
 | Kafka | 9092 |
 | Kafka UI | 8089 |
-| Redis | 6379 |
+| TxnGuard Redis | 6380 |
 | Prometheus | 9091 |
 | Jaeger UI | 16686 |
 | Jaeger OTLP gRPC | 4317 |
@@ -99,6 +99,123 @@ Environment-specific configuration should be supplied through a local `.env` fil
 
 Never commit `.env` files or credentials.
 
+## Ingestion Service
+
+The Ingestion Service is the Kafka-first entry point for transaction events.
+
+It consumes raw transaction events, validates their structure and fields, prevents duplicate processing using Redis, and routes messages to the appropriate Kafka topic.
+
+### Transaction Processing Flow
+
+```text
+        transactions.raw
+                |
+                v
+       Raw Transaction Consumer
+                |
+                v
+       JSON Deserialization
+                |
+                v
+        Bean Validation
+                |
+                v
+       Redis Deduplication
+                |
+          +-----+-----+
+          |           |
+        Valid       Invalid
+          |           |
+          v           v
+ transactions.    transactions.
+  validated           dlq
+```
+
+### Kafka Topics
+
+| Topic | Purpose |
+|---|---|
+| `transactions.raw` | Incoming raw transaction events |
+| `transactions.validated` | Successfully validated transactions |
+| `transactions.dlq` | Invalid or malformed transaction events |
+
+Validated transactions are published using `sourceAccountId` as the Kafka message key to preserve partition-level ordering for the same source account.
+
+DLQ events retain the original topic, partition, offset, and payload for investigation.
+
+### Redis Deduplication
+
+Redis provides atomic transaction reservation and completion tracking.
+
+- A transaction is reserved before processing.
+- Transactions already completed are skipped.
+- Transactions currently being processed are retried after a delay.
+- Failed processing releases the reservation when the current reservation token still belongs to the failed attempt.
+- Completed transaction identifiers are retained for 30 days.
+- Active reservations have a 5-minute TTL.
+
+The ingestion pipeline uses at-least-once processing semantics. Downstream consumers should also implement idempotent processing.
+
+### Configuration
+
+The ingestion service uses environment-based configuration.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka broker address |
+| `REDIS_HOST` | `localhost` | Redis host |
+| `REDIS_PORT` | `6380` | Redis host port |
+
+The application listens on port `8082`.
+
+### Running the Ingestion Service
+
+From the repository root, run:
+
+```powershell
+.\ingestion-service\mvnw.cmd -f .\ingestion-service\pom.xml spring-boot:run
+```
+
+Ensure the TxnGuard Kafka broker and Redis instance are available before starting the application.
+
+### Health Checks
+
+Spring Boot Actuator exposes application and dependency health information.
+
+| Endpoint | Purpose |
+|---|---|
+| `/actuator/health` | Overall application health |
+| `/actuator/health/kafka` | Kafka broker connectivity |
+| `/actuator/health/redis` | Redis connectivity |
+| `/actuator/health/liveness` | Application liveness |
+| `/actuator/health/readiness` | Application readiness |
+
+### Metrics and Monitoring
+
+The ingestion service exposes Micrometer metrics through Actuator.
+
+| Endpoint | Purpose |
+|---|---|
+| `/actuator/metrics` | Available application metrics |
+| `/actuator/metrics/txnguard.ingestion.messages` | Ingestion outcome counters |
+| `/actuator/prometheus` | Prometheus-compatible metrics |
+
+The custom metric `txnguard.ingestion.messages` tracks these outcomes:
+
+| Outcome | Meaning |
+|---|---|
+| `validated` | Successfully validated and published transactions |
+| `rejected` | Messages successfully routed to the DLQ |
+| `duplicate` | Already completed transactions skipped |
+| `retried` | Processing attempts scheduled for retry |
+| `in_progress` | Transactions already being processed |
+
+Prometheus exposes the counter as:
+
+```text
+txnguard_ingestion_messages_total
+```
+
 ## Development Status
 
 The platform is being developed incrementally.
@@ -108,6 +225,37 @@ The platform is being developed incrementally.
 - Kafka is the primary event transport.
 - Individual services own their own implementation and data.
 - Additional infrastructure and technologies will be introduced as required by each development phase.
+
+### Completed Development Work
+
+- Repository and infrastructure setup.
+- Kafka transaction event contracts.
+- Initial Kafka-first ingestion implementation.
+- Transaction JSON deserialization and Bean Validation.
+- Validated transaction and DLQ routing.
+- Redis-based atomic deduplication.
+- Manual Kafka acknowledgement and retry handling.
+- Kafka and Redis health checks.
+- Ingestion outcome metrics and Prometheus exposition.
+- Consumer unit tests and Redis integration tests.
+
+## Testing
+
+From the repository root:
+
+Run the ingestion service unit tests:
+
+```powershell
+.\ingestion-service\mvnw.cmd -f .\ingestion-service\pom.xml test
+```
+
+Run the Redis integration tests:
+
+```powershell
+.\ingestion-service\mvnw.cmd -f .\ingestion-service\pom.xml "-Dredis.integration=true" test
+```
+
+Redis integration tests are opt-in and require the TxnGuard Redis instance to be available.
 
 ## Getting Started
 
