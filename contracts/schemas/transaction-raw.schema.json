@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "transaction-raw.schema.json",
+  "$id": "urn:txnguard:schema:transaction-raw",
   "title": "Transaction Raw Event",
   "type": "object",
   "additionalProperties": true,
