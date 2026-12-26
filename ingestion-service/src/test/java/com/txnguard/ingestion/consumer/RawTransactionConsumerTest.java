@@ -2,16 +2,18 @@
 package com.txnguard.ingestion.consumer;
 
 import com.txnguard.ingestion.metrics.IngestionMetrics;
+import com.txnguard.ingestion.model.DlqErrorEvent;
 import com.txnguard.ingestion.model.Transaction;
 import com.txnguard.ingestion.producer.DlqPublisher;
 import com.txnguard.ingestion.producer.ValidatedTransactionPublisher;
 import com.txnguard.ingestion.service.ReservationResult;
 import com.txnguard.ingestion.service.TransactionDeduplicationService;
+import com.txnguard.ingestion.validation.TransactionSchemaValidator;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.support.Acknowledgment;
@@ -20,7 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,7 +38,7 @@ class RawTransactionConsumerTest {
     private SimpleMeterRegistry meterRegistry;
 
     @Mock
-    private Validator validator;
+    private TransactionSchemaValidator schemaValidator;
 
     @Mock
     private DlqPublisher dlqPublisher;
@@ -58,7 +60,7 @@ class RawTransactionConsumerTest {
 
         consumer = new RawTransactionConsumer(
                 objectMapper,
-                validator,
+                schemaValidator,
                 dlqPublisher,
                 validatedPublisher,
                 deduplicationService,
@@ -91,6 +93,10 @@ class RawTransactionConsumerTest {
 
         String message = objectMapper.writeValueAsString(transaction);
 
+        // These tests focus on consumer processing, not schema rules.
+        when(schemaValidator.validate(anyString()))
+                .thenReturn(List.of());
+
         consumer.consume(
                 message,
                 "transactions.raw",
@@ -116,9 +122,6 @@ class RawTransactionConsumerTest {
 
         when(deduplicationService.reserve(txnId))
                 .thenReturn(ReservationResult.reserved("test-token"));
-
-        when(validator.validate(any(Transaction.class)))
-                .thenReturn(Set.of());
 
         doThrow(new IllegalStateException("Simulated Kafka failure"))
                 .when(validatedPublisher)
@@ -151,7 +154,7 @@ class RawTransactionConsumerTest {
 
         consumeTransaction(transaction);
 
-        verifyNoInteractions(validatedPublisher, dlqPublisher, validator);
+        verifyNoInteractions(validatedPublisher, dlqPublisher);
 
         verify(deduplicationService, never())
                 .markCompleted(anyString(), anyString());
@@ -175,7 +178,7 @@ class RawTransactionConsumerTest {
 
         consumeTransaction(transaction);
 
-        verifyNoInteractions(validatedPublisher, dlqPublisher, validator);
+        verifyNoInteractions(validatedPublisher, dlqPublisher);
 
         verify(deduplicationService, never())
                 .markCompleted(anyString(), anyString());
@@ -203,7 +206,7 @@ class RawTransactionConsumerTest {
 
         consumeTransaction(transaction);
 
-        verifyNoInteractions(validatedPublisher, dlqPublisher, validator);
+        verifyNoInteractions(validatedPublisher, dlqPublisher);
 
         verify(deduplicationService, never())
                 .markCompleted(anyString(), anyString());
@@ -215,5 +218,85 @@ class RawTransactionConsumerTest {
 
         verify(acknowledgment, never())
                 .nack(any(Duration.class));
+    }
+
+    @Test
+    void shouldPreserveTxnIdWhenSchemaValidationFails()
+            throws Exception {
+
+        String txnId = UUID.randomUUID().toString();
+
+        String invalidTransaction = """
+            {
+              "txnId": "%s",
+              "channel": "INVALID_CHANNEL"
+            }
+            """.formatted(txnId);
+
+        // Simulate schema validation failure.
+        when(schemaValidator.validate(invalidTransaction))
+                .thenReturn(List.of("Unsupported channel"));
+
+        // Simulate successful reservation.
+        when(deduplicationService.reserve(
+                "transactions.raw:0:100"
+        )).thenReturn(ReservationResult.reserved("test-token"));
+
+        // IMPORTANT: Simulate successful completion.
+        // Without this, Mockito returns false by default,
+        // causing the consumer to call nack().
+        when(deduplicationService.markCompleted(
+                "transactions.raw:0:100",
+                "test-token"
+        )).thenReturn(true);
+
+        // Process the invalid transaction.
+        consumer.consume(
+                invalidTransaction,
+                "transactions.raw",
+                0,
+                100L,
+                acknowledgment
+        );
+
+        // Capture the DLQ event.
+        ArgumentCaptor<DlqErrorEvent> eventCaptor =
+                ArgumentCaptor.forClass(DlqErrorEvent.class);
+
+        verify(dlqPublisher).publish(eventCaptor.capture());
+
+        DlqErrorEvent capturedEvent = eventCaptor.getValue();
+
+        // Verify DLQ event details.
+        assertEquals(
+                "INVALID_TRANSACTION",
+                capturedEvent.getCode()
+        );
+
+        assertEquals(
+                txnId,
+                capturedEvent.getTxnId()
+        );
+
+        assertEquals(
+                "Unsupported channel",
+                capturedEvent.getMessage()
+        );
+
+        // Verify idempotency completion.
+        verify(deduplicationService)
+                .markCompleted(
+                        "transactions.raw:0:100",
+                        "test-token"
+                );
+
+        // Verify Kafka acknowledgement.
+        verify(acknowledgment).acknowledge();
+
+        // Verify no validated transaction was published.
+        verifyNoInteractions(validatedPublisher);
+
+        // Verify rejected transaction metric.
+        assertEquals(1.0, metricCount("rejected"));
     }
 }

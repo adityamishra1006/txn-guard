@@ -9,8 +9,7 @@ import com.txnguard.ingestion.producer.ValidatedTransactionPublisher;
 import com.txnguard.ingestion.service.ReservationResult;
 import com.txnguard.ingestion.service.ReservationStatus;
 import com.txnguard.ingestion.service.TransactionDeduplicationService;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validator;
+import com.txnguard.ingestion.validation.TransactionSchemaValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -19,11 +18,12 @@ import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Set;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Component
@@ -34,7 +34,7 @@ public class RawTransactionConsumer {
     private static final Duration RETRY_DELAY = Duration.ofSeconds(5);
 
     private final ObjectMapper objectMapper;
-    private final Validator validator;
+    private final TransactionSchemaValidator schemaValidator;
     private final DlqPublisher dlqPublisher;
     private final ValidatedTransactionPublisher validatedTransactionPublisher;
     private final TransactionDeduplicationService deduplicationService;
@@ -54,16 +54,85 @@ public class RawTransactionConsumer {
 
         String sourceMessageId = topic + ":" + partition + ":" + offset;
 
-        Transaction transaction = null;
         boolean malformedJson = false;
+        boolean nullTransaction = false;
 
+        Transaction transaction = null;
+        String payloadTxnId = null;
+
+        List<String> schemaErrors = List.of();
+
+        /*
+         * First, check JSON syntax without converting it into the
+         * Transaction model. This ensures schema validation operates
+         * against the original JSON payload.
+         *
+         * Also extract txnId when the JSON contains a textual value.
+         * This allows schema-invalid messages to retain their txnId
+         * in the DLQ event.
+         */
         try {
-            transaction = objectMapper.readValue(message, Transaction.class);
+            JsonNode rootNode = objectMapper.readTree(message);
+
+            if (rootNode == null) {
+                nullTransaction = true;
+            } else if (rootNode.isObject()) {
+                JsonNode txnIdNode = rootNode.get("txnId");
+
+                if (txnIdNode != null && txnIdNode.isString()) {
+                    payloadTxnId = txnIdNode.asString();
+                }
+            }
+
         } catch (JacksonException ex) {
             malformedJson = true;
             log.warn("Malformed JSON received at {}", sourceMessageId);
         }
 
+        /*
+         * Validate the original JSON against the shared JSON Schema.
+         */
+        if (!malformedJson && !nullTransaction) {
+            try {
+                schemaErrors = schemaValidator.validate(message);
+
+            } catch (RuntimeException ex) {
+                log.error(
+                        "JSON Schema validation failed unexpectedly at {}",
+                        sourceMessageId,
+                        ex
+                );
+
+                ingestionMetrics.incrementRetried();
+                acknowledgment.nack(RETRY_DELAY);
+                return;
+            }
+        }
+
+        /*
+         * Deserialize only after the schema has accepted the payload.
+         */
+        if (!malformedJson && !nullTransaction && schemaErrors.isEmpty()) {
+            try {
+                transaction = objectMapper.readValue(message, Transaction.class);
+
+            } catch (JacksonException ex) {
+                log.error(
+                        "Could not deserialize schema-valid transaction at {}",
+                        sourceMessageId,
+                        ex
+                );
+
+                ingestionMetrics.incrementRetried();
+                acknowledgment.nack(RETRY_DELAY);
+                return;
+            }
+        }
+
+        /*
+         * Valid transactions use txnId for idempotency.
+         * Invalid payloads use topic-partition-offset.
+         */
         String idempotencyId =
                 transaction != null && transaction.getTxnId() != null
                         ? transaction.getTxnId().toString()
@@ -73,8 +142,10 @@ public class RawTransactionConsumer {
 
         try {
             reservation = deduplicationService.reserve(idempotencyId);
+
         } catch (RuntimeException ex) {
             log.error("Redis reservation failed for {}", idempotencyId, ex);
+
             ingestionMetrics.incrementRetried();
             acknowledgment.nack(RETRY_DELAY);
             return;
@@ -82,6 +153,7 @@ public class RawTransactionConsumer {
 
         if (reservation.status() == ReservationStatus.COMPLETED) {
             log.info("Duplicate transaction skipped. ID: {}", idempotencyId);
+
             ingestionMetrics.incrementDuplicate();
             acknowledgment.acknowledge();
             return;
@@ -89,6 +161,7 @@ public class RawTransactionConsumer {
 
         if (reservation.status() == ReservationStatus.IN_PROGRESS) {
             log.info("Transaction already in progress. ID: {}", idempotencyId);
+
             ingestionMetrics.incrementInProgress();
             ingestionMetrics.incrementRetried();
             acknowledgment.nack(RETRY_DELAY);
@@ -98,17 +171,21 @@ public class RawTransactionConsumer {
         String token = reservation.token();
 
         try {
+
             if (malformedJson) {
+
                 publishError(
                         "MALFORMED_JSON",
-                        "Failed to deserialize transaction JSON",
+                        "Failed to parse transaction JSON",
                         null,
                         message,
                         topic,
                         partition,
                         offset
                 );
-            } else if (transaction == null) {
+
+            } else if (nullTransaction) {
+
                 publishError(
                         "NULL_TRANSACTION",
                         "Transaction payload is null",
@@ -118,51 +195,55 @@ public class RawTransactionConsumer {
                         partition,
                         offset
                 );
+
+            } else if (!schemaErrors.isEmpty()) {
+
+                schemaErrors.forEach(error ->
+                        log.warn("Transaction schema validation error: {}", error)
+                );
+
+                String errorMessage = schemaErrors.stream()
+                        .collect(Collectors.joining("; "));
+
+                publishError(
+                        "INVALID_TRANSACTION",
+                        errorMessage,
+                        payloadTxnId,
+                        message,
+                        topic,
+                        partition,
+                        offset
+                );
+
+            } else if (transaction == null) {
+
+                publishError(
+                        "NULL_TRANSACTION",
+                        "Transaction could not be deserialized",
+                        null,
+                        message,
+                        topic,
+                        partition,
+                        offset
+                );
+
             } else {
-                Set<ConstraintViolation<Transaction>> violations =
-                        validator.validate(transaction);
 
-                if (!violations.isEmpty()) {
-                    violations.forEach(violation ->
-                            log.warn(
-                                    "Invalid transaction field: {} - {}",
-                                    violation.getPropertyPath(),
-                                    violation.getMessage()
-                            )
-                    );
+                validatedTransactionPublisher.publish(transaction);
 
-                    String errorMessage = violations.stream()
-                            .map(violation ->
-                                    violation.getPropertyPath()
-                                            + ": "
-                                            + violation.getMessage()
-                            )
-                            .collect(Collectors.joining("; "));
+                ingestionMetrics.incrementValidated();
 
-                    publishError(
-                            "INVALID_TRANSACTION",
-                            errorMessage,
-                            transaction.getTxnId() != null
-                                    ? transaction.getTxnId().toString()
-                                    : null,
-                            message,
-                            topic,
-                            partition,
-                            offset
-                    );
-                } else {
-                    validatedTransactionPublisher.publish(transaction);
-
-                    ingestionMetrics.incrementValidated();
-
-                    log.info(
-                            "Valid transaction published. TxnId: {}, SourceAccount: {}",
-                            transaction.getTxnId(),
-                            transaction.getSourceAccountId()
-                    );
-                }
+                log.info(
+                        "Valid transaction published. TxnId: {}, SourceAccount: {}",
+                        transaction.getTxnId(),
+                        transaction.getSourceAccountId()
+                );
             }
 
+            /*
+             * Mark the message as completed only after successful
+             * processing or successful DLQ publishing.
+             */
             boolean completed = deduplicationService.markCompleted(
                     idempotencyId,
                     token
@@ -173,6 +254,7 @@ public class RawTransactionConsumer {
                         "Could not mark transaction completed. ID: {}",
                         idempotencyId
                 );
+
                 ingestionMetrics.incrementRetried();
                 acknowledgment.nack(RETRY_DELAY);
                 return;
@@ -181,6 +263,7 @@ public class RawTransactionConsumer {
             acknowledgment.acknowledge();
 
         } catch (RuntimeException ex) {
+
             log.error(
                     "Transaction processing failed. ID: {}",
                     idempotencyId,
@@ -219,6 +302,7 @@ public class RawTransactionConsumer {
             int partition,
             long offset
     ) {
+
         DlqErrorEvent errorEvent = new DlqErrorEvent();
 
         errorEvent.setCode(code);
@@ -236,7 +320,10 @@ public class RawTransactionConsumer {
 
         log.info(
                 "Message published to DLQ. Code: {}, Topic: {}, Partition: {}, Offset: {}",
-                code, topic, partition, offset
+                code,
+                topic,
+                partition,
+                offset
         );
     }
 }
