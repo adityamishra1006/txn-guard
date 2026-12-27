@@ -10,6 +10,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -70,6 +71,45 @@ class TransactionDeduplicationServiceIntegrationTest {
     }
 
     @Test
+    void shouldSetFiveMinuteTtlForActiveReservation() {
+        service.reserve(txnId);
+
+        Long ttl = redisTemplate.getExpire(
+                KEY_PREFIX + txnId,
+                TimeUnit.SECONDS
+        );
+
+        assertNotNull(ttl);
+        assertTrue(
+                ttl > 0 && ttl <= 300,
+                "Active reservation should have a TTL of approximately 5 minutes"
+        );
+    }
+
+    @Test
+    void shouldSetTwentyFourHourTtlAfterCompletion() {
+        ReservationResult reservation = service.reserve(txnId);
+
+        boolean completed = service.markCompleted(
+                txnId,
+                reservation.token()
+        );
+
+        assertTrue(completed);
+
+        Long ttl = redisTemplate.getExpire(
+                KEY_PREFIX + txnId,
+                TimeUnit.SECONDS
+        );
+
+        assertNotNull(ttl);
+        assertTrue(
+                ttl > 0 && ttl <= 86400,
+                "Completed transaction should have a TTL of approximately 24 hours"
+        );
+    }
+
+    @Test
     void shouldReturnInProgressForExistingReservation() {
         ReservationResult first = service.reserve(txnId);
 
@@ -100,7 +140,7 @@ class TransactionDeduplicationServiceIntegrationTest {
 
     @Test
     void shouldRejectCompletionWithIncorrectToken() {
-        ReservationResult reservation = service.reserve(txnId);
+        service.reserve(txnId);
 
         boolean completed = service.markCompleted(
                 txnId,
@@ -109,7 +149,6 @@ class TransactionDeduplicationServiceIntegrationTest {
 
         assertFalse(completed);
 
-        // The original reservation must remain in progress.
         ReservationResult nextAttempt = service.reserve(txnId);
 
         assertEquals(ReservationStatus.IN_PROGRESS, nextAttempt.status());
@@ -117,7 +156,7 @@ class TransactionDeduplicationServiceIntegrationTest {
 
     @Test
     void shouldRejectReleaseWithIncorrectToken() {
-        ReservationResult reservation = service.reserve(txnId);
+        service.reserve(txnId);
 
         boolean released = service.releaseReservation(
                 txnId,
@@ -126,7 +165,6 @@ class TransactionDeduplicationServiceIntegrationTest {
 
         assertFalse(released);
 
-        // Incorrect token must not delete another owner's reservation.
         ReservationResult nextAttempt = service.reserve(txnId);
 
         assertEquals(ReservationStatus.IN_PROGRESS, nextAttempt.status());
@@ -143,7 +181,6 @@ class TransactionDeduplicationServiceIntegrationTest {
 
         assertTrue(released);
 
-        // A new reservation should now be possible.
         ReservationResult nextAttempt = service.reserve(txnId);
 
         assertEquals(ReservationStatus.RESERVED, nextAttempt.status());

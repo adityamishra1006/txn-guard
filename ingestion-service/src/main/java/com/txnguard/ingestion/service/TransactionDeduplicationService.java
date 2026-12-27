@@ -17,7 +17,7 @@ public class TransactionDeduplicationService {
     private static final String KEY_PREFIX = "txnguard:ingestion:txn:";
 
     private static final Duration RESERVATION_TTL = Duration.ofMinutes(5);
-    private static final Duration COMPLETED_TTL = Duration.ofDays(30);
+    private static final Duration COMPLETED_TTL = Duration.ofHours(24);
 
     private static final String RESERVE_SCRIPT_SOURCE =
             "local value = redis.call('get', KEYS[1]); " +

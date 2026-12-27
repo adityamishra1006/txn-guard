@@ -151,7 +151,7 @@ Redis provides atomic transaction reservation and completion tracking.
 - Transactions already completed are skipped.
 - Transactions currently being processed are retried after a delay.
 - Failed processing releases the reservation when the current reservation token still belongs to the failed attempt.
-- Completed transaction identifiers are retained for 30 days.
+- Completed transaction identifiers are retained for 24 hours.
 - Active reservations have a 5-minute TTL.
 
 The ingestion pipeline uses at-least-once processing semantics. Downstream consumers should also implement idempotent processing.
