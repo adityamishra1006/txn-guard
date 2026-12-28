@@ -9,10 +9,22 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @EnabledIfSystemProperty(
         named = "redis.integration",
@@ -186,4 +198,148 @@ class TransactionDeduplicationServiceIntegrationTest {
         assertEquals(ReservationStatus.RESERVED, nextAttempt.status());
         assertNotNull(nextAttempt.token());
     }
+
+
+    @Test
+    void shouldAllowOnlyOneReservationDuringConcurrentAttempts()
+            throws Exception {
+
+        int threadCount = 10;
+
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch ready = new CountDownLatch(threadCount);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            List<Future<ReservationResult>> futures = new ArrayList<>();
+
+            for (int i = 0; i < threadCount; i++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+
+                    if (!start.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Start signal timed out");
+                    }
+
+                    return service.reserve(txnId);
+                }));
+            }
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+
+            long reservedCount = 0;
+
+            for (Future<ReservationResult> future : futures) {
+                if (future.get(10, TimeUnit.SECONDS).status()
+                        == ReservationStatus.RESERVED) {
+                    reservedCount++;
+                }
+            }
+
+            assertEquals(1, reservedCount);
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void shouldAllowNewReservationAfterReservationExpires() {
+
+        ReservationResult first = service.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, first.status());
+
+        String key = KEY_PREFIX + txnId;
+
+        // Shorten the actual Redis key TTL to one second.
+        assertTrue(redisTemplate.expire(key, Duration.ofSeconds(1)));
+
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Test interrupted", ex);
+        }
+
+        ReservationResult second = service.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, second.status());
+        assertNotNull(second.token());
+        assertNotEquals(first.token(), second.token());
+    }
+
+    @Test
+    void shouldRejectCompletionWithStaleReservationToken() {
+
+        ReservationResult first = service.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, first.status());
+
+        assertTrue(redisTemplate.expire(
+                KEY_PREFIX + txnId,
+                Duration.ofSeconds(1)
+        ));
+
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Test interrupted", ex);
+        }
+
+        ReservationResult second = service.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, second.status());
+
+        boolean completed = service.markCompleted(
+                txnId,
+                first.token()
+        );
+
+        assertFalse(completed);
+
+        assertEquals(
+                ReservationStatus.IN_PROGRESS,
+                service.reserve(txnId).status()
+        );
+    }
+
+    @Test
+    void shouldRejectReleaseWithStaleReservationToken() {
+
+        ReservationResult first = service.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, first.status());
+
+        assertTrue(redisTemplate.expire(
+                KEY_PREFIX + txnId,
+                Duration.ofSeconds(1)
+        ));
+
+        try {
+            Thread.sleep(1500);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Test interrupted", ex);
+        }
+
+        ReservationResult second = service.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, second.status());
+
+        boolean released = service.releaseReservation(
+                txnId,
+                first.token()
+        );
+
+        assertFalse(released);
+
+        assertEquals(
+                ReservationStatus.IN_PROGRESS,
+                service.reserve(txnId).status()
+        );
+    }
+
 }
