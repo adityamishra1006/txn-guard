@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.support.Acknowledgment;
@@ -299,4 +300,122 @@ class RawTransactionConsumerTest {
         // Verify rejected transaction metric.
         assertEquals(1.0, metricCount("rejected"));
     }
+
+
+    @Test
+    void shouldPublishMarkCompletedAndAcknowledgeSuccessfulTransaction()
+            throws Exception {
+
+        Transaction transaction = createValidTransaction();
+        String txnId = transaction.getTxnId().toString();
+
+        when(deduplicationService.reserve(txnId))
+                .thenReturn(ReservationResult.reserved("test-token"));
+
+        when(deduplicationService.markCompleted(txnId, "test-token"))
+                .thenReturn(true);
+
+        consumeTransaction(transaction);
+
+        InOrder inOrder = inOrder(
+                validatedPublisher,
+                deduplicationService,
+                acknowledgment
+        );
+
+        inOrder.verify(validatedPublisher).publish(any(Transaction.class));
+        inOrder.verify(deduplicationService)
+                .markCompleted(txnId, "test-token");
+        inOrder.verify(acknowledgment).acknowledge();
+
+        verify(acknowledgment, never()).nack(any(Duration.class));
+    }
+
+    @Test
+    void shouldRetryWhenRedisCompletionReturnsFalse()
+            throws Exception {
+
+        Transaction transaction = createValidTransaction();
+        String txnId = transaction.getTxnId().toString();
+
+        when(deduplicationService.reserve(txnId))
+                .thenReturn(ReservationResult.reserved("test-token"));
+
+        when(deduplicationService.markCompleted(txnId, "test-token"))
+                .thenReturn(false);
+
+        consumeTransaction(transaction);
+
+        verify(validatedPublisher).publish(any(Transaction.class));
+        verify(deduplicationService)
+                .markCompleted(txnId, "test-token");
+
+        verify(deduplicationService, never())
+                .releaseReservation(txnId, "test-token");
+
+        verify(acknowledgment).nack(Duration.ofSeconds(5));
+        verify(acknowledgment, never()).acknowledge();
+
+        assertEquals(1.0, metricCount("retried"));
+    }
+
+    @Test
+    void shouldReleaseReservationAndRetryWhenRedisCompletionThrows()
+            throws Exception {
+
+        Transaction transaction = createValidTransaction();
+        String txnId = transaction.getTxnId().toString();
+
+        when(deduplicationService.reserve(txnId))
+                .thenReturn(ReservationResult.reserved("test-token"));
+
+        when(deduplicationService.markCompleted(txnId, "test-token"))
+                .thenThrow(new IllegalStateException("Redis unavailable"));
+
+        when(deduplicationService.releaseReservation(txnId, "test-token"))
+                .thenReturn(true);
+
+        consumeTransaction(transaction);
+
+        verify(validatedPublisher).publish(any(Transaction.class));
+
+        verify(deduplicationService)
+                .releaseReservation(txnId, "test-token");
+
+        verify(acknowledgment).nack(Duration.ofSeconds(5));
+        verify(acknowledgment, never()).acknowledge();
+
+        assertEquals(1.0, metricCount("retried"));
+    }
+
+    @Test
+    void shouldRetryEvenWhenReservationReleaseFails()
+            throws Exception {
+
+        Transaction transaction = createValidTransaction();
+        String txnId = transaction.getTxnId().toString();
+
+        when(deduplicationService.reserve(txnId))
+                .thenReturn(ReservationResult.reserved("test-token"));
+
+        doThrow(new IllegalStateException("Kafka unavailable"))
+                .when(validatedPublisher)
+                .publish(any(Transaction.class));
+
+        when(deduplicationService.releaseReservation(txnId, "test-token"))
+                .thenThrow(new IllegalStateException("Redis unavailable"));
+
+        consumeTransaction(transaction);
+
+        verify(validatedPublisher).publish(any(Transaction.class));
+
+        verify(deduplicationService)
+                .releaseReservation(txnId, "test-token");
+
+        verify(acknowledgment).nack(Duration.ofSeconds(5));
+        verify(acknowledgment, never()).acknowledge();
+
+        assertEquals(1.0, metricCount("retried"));
+    }
+
 }
