@@ -1,4 +1,3 @@
-
 package com.txnguard.ingestion.consumer;
 
 import com.txnguard.ingestion.metrics.IngestionMetrics;
@@ -344,13 +343,16 @@ class RawTransactionConsumerTest {
         when(deduplicationService.markCompleted(txnId, "test-token"))
                 .thenReturn(false);
 
+        when(deduplicationService.releaseReservation(txnId, "test-token"))
+                .thenReturn(true);
+
         consumeTransaction(transaction);
 
         verify(validatedPublisher).publish(any(Transaction.class));
         verify(deduplicationService)
                 .markCompleted(txnId, "test-token");
 
-        verify(deduplicationService, never())
+        verify(deduplicationService)
                 .releaseReservation(txnId, "test-token");
 
         verify(acknowledgment).nack(Duration.ofSeconds(5));

@@ -255,6 +255,26 @@ public class RawTransactionConsumer {
                         idempotencyId
                 );
 
+                try {
+                    boolean released = deduplicationService.releaseReservation(
+                            idempotencyId,
+                            token
+                    );
+
+                    if (!released) {
+                        log.warn(
+                                "Could not release reservation for {}",
+                                idempotencyId
+                        );
+                    }
+                } catch (RuntimeException releaseException) {
+                    log.error(
+                            "Failed to release reservation for {}",
+                            idempotencyId,
+                            releaseException
+                    );
+                }
+
                 ingestionMetrics.incrementRetried();
                 acknowledgment.nack(RETRY_DELAY);
                 return;
