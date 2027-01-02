@@ -1,7 +1,8 @@
 
 package com.txnguard.ingestion.service;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
@@ -11,13 +12,13 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class TransactionDeduplicationService {
 
     private static final String KEY_PREFIX = "txnguard:ingestion:txn:";
 
-    private static final Duration RESERVATION_TTL = Duration.ofMinutes(5);
-    private static final Duration COMPLETED_TTL = Duration.ofHours(24);
+    private final StringRedisTemplate redisTemplate;
+    private final Duration reservationTtl;
+    private final Duration completedTtl;
 
     private static final String RESERVE_SCRIPT_SOURCE =
             "local value = redis.call('get', KEYS[1]); " +
@@ -48,7 +49,27 @@ public class TransactionDeduplicationService {
     private static final DefaultRedisScript<Long> RELEASE_SCRIPT =
             new DefaultRedisScript<>(RELEASE_SCRIPT_SOURCE, Long.class);
 
-    private final StringRedisTemplate redisTemplate;
+    @Autowired
+    public TransactionDeduplicationService(
+            StringRedisTemplate redisTemplate,
+            @Value("${app.ingestion.deduplication.reservation-ttl:5m}")
+            Duration reservationTtl,
+            @Value("${app.ingestion.deduplication.completed-ttl:24h}")
+            Duration completedTtl
+    ) {
+        this.redisTemplate = redisTemplate;
+        this.reservationTtl = reservationTtl;
+        this.completedTtl = completedTtl;
+    }
+
+    // Convenience constructor for existing integration tests.
+    TransactionDeduplicationService(StringRedisTemplate redisTemplate) {
+        this(
+                redisTemplate,
+                Duration.ofMinutes(5),
+                Duration.ofHours(24)
+        );
+    }
 
     public ReservationResult reserve(String txnId) {
 
@@ -59,11 +80,13 @@ public class TransactionDeduplicationService {
                 RESERVE_SCRIPT,
                 List.of(key),
                 token,
-                String.valueOf(RESERVATION_TTL.toSeconds())
+                String.valueOf(reservationTtl.toSeconds())
         );
 
         if (result == null) {
-            throw new IllegalStateException("Redis returned an empty reservation result");
+            throw new IllegalStateException(
+                    "Redis returned an empty reservation result"
+            );
         }
 
         return switch (result.intValue()) {
@@ -82,7 +105,7 @@ public class TransactionDeduplicationService {
                 COMPLETE_SCRIPT,
                 List.of(KEY_PREFIX + txnId),
                 reservationToken,
-                String.valueOf(COMPLETED_TTL.toSeconds())
+                String.valueOf(completedTtl.toSeconds())
         );
 
         return Long.valueOf(1).equals(result);

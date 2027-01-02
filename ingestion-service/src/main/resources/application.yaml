@@ -30,6 +30,7 @@ spring:
 
     listener:
       ack-mode: manual
+
 server:
   port: 8082
 
@@ -39,6 +40,11 @@ app:
       transactions-raw: transactions.raw
       transactions-validated: transactions.validated
       transactions-dlq: transactions.dlq
+
+  ingestion:
+    deduplication:
+      reservation-ttl: ${INGESTION_RESERVATION_TTL:5m}
+      completed-ttl: ${INGESTION_COMPLETED_TTL:24h}
 
 management:
   endpoints:

@@ -342,4 +342,106 @@ class TransactionDeduplicationServiceIntegrationTest {
         );
     }
 
+    @Test
+    void shouldApplyCustomReservationTtl() {
+
+        Duration customReservationTtl = Duration.ofSeconds(120);
+
+        TransactionDeduplicationService customService =
+                new TransactionDeduplicationService(
+                        redisTemplate,
+                        customReservationTtl,
+                        Duration.ofHours(24)
+                );
+
+        ReservationResult result = customService.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, result.status());
+
+        Long ttl = redisTemplate.getExpire(
+                KEY_PREFIX + txnId,
+                TimeUnit.SECONDS
+        );
+
+        assertNotNull(ttl);
+        assertTrue(
+                ttl > 0 && ttl <= 120,
+                "Reservation should use the configured 120-second TTL"
+        );
+    }
+
+    @Test
+    void shouldApplyCustomCompletedTransactionTtl() {
+
+        Duration customCompletedTtl = Duration.ofSeconds(180);
+
+        TransactionDeduplicationService customService =
+                new TransactionDeduplicationService(
+                        redisTemplate,
+                        Duration.ofMinutes(5),
+                        customCompletedTtl
+                );
+
+        ReservationResult reservation = customService.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, reservation.status());
+
+        boolean completed = customService.markCompleted(
+                txnId,
+                reservation.token()
+        );
+
+        assertTrue(completed);
+
+        Long ttl = redisTemplate.getExpire(
+                KEY_PREFIX + txnId,
+                TimeUnit.SECONDS
+        );
+
+        assertNotNull(ttl);
+        assertTrue(
+                ttl > 0 && ttl <= 180,
+                "Completed transaction should use the configured 180-second TTL"
+        );
+    }
+
+    @Test
+    void shouldAllowNewReservationAfterCompletedKeyExpires() {
+
+        TransactionDeduplicationService customService =
+                new TransactionDeduplicationService(
+                        redisTemplate,
+                        Duration.ofMinutes(5),
+                        Duration.ofSeconds(2)
+                );
+
+        ReservationResult first = customService.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, first.status());
+
+        boolean completed = customService.markCompleted(
+                txnId,
+                first.token()
+        );
+
+        assertTrue(completed);
+
+        assertEquals(
+                ReservationStatus.COMPLETED,
+                customService.reserve(txnId).status()
+        );
+
+        try {
+            Thread.sleep(2500);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Test interrupted", ex);
+        }
+
+        ReservationResult second = customService.reserve(txnId);
+
+        assertEquals(ReservationStatus.RESERVED, second.status());
+        assertNotNull(second.token());
+        assertNotEquals(first.token(), second.token());
+    }
 }
