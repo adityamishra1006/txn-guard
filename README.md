@@ -103,32 +103,36 @@ Never commit `.env` files or credentials.
 
 The Ingestion Service is the Kafka-first entry point for transaction events.
 
-It consumes raw transaction events, validates their structure and fields, prevents duplicate processing using Redis, and routes messages to the appropriate Kafka topic.
+It consumes raw transaction events, validates their structure against the shared JSON Schema contract, prevents duplicate processing using Redis, and routes messages to the appropriate Kafka topic.
 
 ### Transaction Processing Flow
 
 ```text
-        transactions.raw
-                |
-                v
-       Raw Transaction Consumer
-                |
-                v
-       JSON Deserialization
-                |
-                v
-        Bean Validation
-                |
-                v
-       Redis Deduplication
-                |
-          +-----+-----+
-          |           |
-        Valid       Invalid
-          |           |
-          v           v
- transactions.    transactions.
-  validated           dlq
+             transactions.raw
+                    |
+                    v
+          Raw Transaction Consumer
+                    |
+                    v
+              JSON Parsing
+                    |
+                    v
+          JSON Schema Validation
+                    |
+                    v
+          Transaction Deserialization
+          (schema-valid messages)
+                    |
+                    v
+           Redis Deduplication
+                    |
+               +----+----+
+               |         |
+             Valid     Invalid
+               |         |
+               v         v
+       transactions.  transactions.
+         validated        dlq
 ```
 
 ### Kafka Topics
@@ -143,18 +147,63 @@ Validated transactions are published using `sourceAccountId` as the Kafka messag
 
 DLQ events retain the original topic, partition, offset, and payload for investigation.
 
+### Validation
+
+The ingestion pipeline validates incoming messages against the shared JSON Schema contract.
+
+The validation process checks the transaction structure and field constraints before deserialization into the transaction model.
+
+Invalid or malformed messages are routed to the Dead Letter Queue (DLQ), preserving the original payload and Kafka metadata.
+
 ### Redis Deduplication
 
 Redis provides atomic transaction reservation and completion tracking.
 
-- A transaction is reserved before processing.
-- Transactions already completed are skipped.
+The ingestion service uses the following key prefix:
+
+```text
+txnguard:ingestion:txn:
+```
+
+The deduplication process follows these rules:
+
+- A transaction is reserved in Redis before publishing its processing outcome to Kafka.
+- Transactions already marked as completed are skipped.
 - Transactions currently being processed are retried after a delay.
 - Failed processing releases the reservation when the current reservation token still belongs to the failed attempt.
 - Completed transaction identifiers are retained for 24 hours.
 - Active reservations have a 5-minute TTL.
 
-The ingestion pipeline uses at-least-once processing semantics. Downstream consumers should also implement idempotent processing.
+Redis operations use atomic scripts to protect reservation, completion and release operations against stale reservation tokens.
+
+### Retry and Delivery Semantics
+
+The ingestion service uses manual Kafka acknowledgement.
+
+- Successfully processed messages are acknowledged after publishing and Redis completion.
+- Already completed transactions are acknowledged and skipped.
+- Retryable processing failures are negatively acknowledged with a 5-second delay.
+- Failed processing attempts attempt to release their Redis reservation.
+- Reservation expiry provides recovery if a reservation cannot be released.
+
+The ingestion pipeline provides **at-least-once processing semantics**, not exactly-once delivery.
+
+Kafka producer idempotence reduces duplicate writes caused by producer retries within a producer session. It does not eliminate every possible duplicate across consumer redelivery or application recovery. Downstream consumers should also implement idempotent processing.
+
+### Kafka Producer Reliability
+
+The ingestion service configures its Kafka producers with:
+
+- `acks=all`
+- `retries=10`
+- `enable.idempotence=true`
+- `delivery.timeout.ms=120000`
+- `request.timeout.ms=30000`
+- `max.in.flight.requests.per.connection=5`
+
+These settings improve producer reliability and enable Kafka producer idempotence.
+
+The local TxnGuard Kafka environment uses a single broker, so `acks=all` does not provide multi-broker replication durability.
 
 ### Configuration
 
@@ -216,6 +265,12 @@ Prometheus exposes the counter as:
 txnguard_ingestion_messages_total
 ```
 
+Prometheus is configured to scrape the Ingestion Service through:
+
+```text
+http://host.docker.internal:8082/actuator/prometheus
+```
+
 ## Development Status
 
 The platform is being developed incrementally.
@@ -231,13 +286,21 @@ The platform is being developed incrementally.
 - Repository and infrastructure setup.
 - Kafka transaction event contracts.
 - Initial Kafka-first ingestion implementation.
-- Transaction JSON deserialization and Bean Validation.
-- Validated transaction and DLQ routing.
+- Transaction JSON deserialization and JSON Schema validation.
+- Invalid transaction detection and DLQ publishing.
 - Redis-based atomic deduplication.
+- Five-minute reservation TTL and 24-hour completion TTL.
 - Manual Kafka acknowledgement and retry handling.
+- Kafka producer reliability configuration.
 - Kafka and Redis health checks.
 - Ingestion outcome metrics and Prometheus exposition.
-- Consumer unit tests and Redis integration tests.
+- Consumer and publisher unit tests.
+- Redis deduplication integration tests.
+- Valid transaction end-to-end verification.
+- Duplicate transaction handling verification.
+- Invalid transaction routing to the DLQ.
+- Redis and Kafka connectivity recovery verification.
+- Prometheus scraping verification for the Ingestion Service.
 
 ## Testing
 
@@ -256,6 +319,30 @@ Run the Redis integration tests:
 ```
 
 Redis integration tests are opt-in and require the TxnGuard Redis instance to be available.
+
+### Verified Test Results
+
+The ingestion module's normal test run completed with:
+
+```text
+Tests run: 36
+Failures: 0
+Errors: 0
+Skipped: 12
+BUILD SUCCESS
+```
+
+The 12 Redis integration tests were then executed separately with the integration property enabled:
+
+```text
+Tests run: 12
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+```
+
+Across both runs, 36 unique tests passed with no failures or errors.
 
 ## Getting Started
 

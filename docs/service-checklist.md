@@ -1,4 +1,3 @@
-
 # TxnGuard – Service Development Checklist
 
 ## 1. Common Requirements (All Services)
@@ -39,14 +38,53 @@
 
 ## 4. Ingestion Service
 
-- [ ] Transaction REST endpoint
-- [ ] JSON Schema validation
-- [ ] Transaction ID validation
-- [ ] Kafka producer
-- [ ] transactions.raw publishing
-- [ ] Idempotency handling
-- [ ] Invalid message handling
-- [ ] Producer integration tests
+### M3 – Implemented
+
+- [x] Spring Boot application scaffold
+- [x] Environment-based Kafka configuration
+- [x] Environment-based Redis configuration
+- [x] Kafka consumer for `transactions.raw`
+- [x] Consumer group configuration
+- [x] Shared JSON Schema validation
+- [x] Transaction model
+- [x] Invalid message detection
+- [x] Dead-letter topic publishing
+- [x] Original payload preservation in DLQ events
+- [x] Original Kafka topic, partition and offset preservation
+- [x] Redis-based transaction deduplication
+- [x] Transaction reservation mechanism
+- [x] Five-minute reservation TTL
+- [x] Twenty-four-hour completed transaction TTL
+- [x] Token-safe reservation completion
+- [x] Token-safe reservation release
+- [x] Manual Kafka acknowledgement
+- [x] Retry handling using negative acknowledgement
+- [x] Kafka validated transaction publishing
+- [x] Kafka producer reliability configuration
+- [x] Producer idempotence configuration
+- [x] Unit tests
+- [x] Redis integration tests
+- [x] Valid transaction end-to-end verification
+- [x] Duplicate transaction end-to-end verification
+- [x] Invalid transaction to DLQ end-to-end verification
+- [x] Redis outage and recovery verification
+- [x] Kafka connectivity failure and recovery verification
+- [x] Health endpoint verification
+- [x] Prometheus metrics endpoint verification
+- [x] Prometheus scraping verification
+
+### Remaining / Future Work
+
+- [ ] Transaction REST endpoint, if required by the ingestion architecture
+- [ ] Isolated producer-only retry behaviour test
+- [ ] Additional manual acknowledgement runtime verification
+- [ ] Structured JSON logging
+- [ ] Distributed trace propagation
+- [ ] OpenTelemetry instrumentation
+- [ ] Graceful shutdown verification
+- [ ] Dockerfile review
+- [ ] GitHub Actions CI workflow review
+- [ ] Final documentation review
 
 ## 5. Rules Engine Service
 
@@ -138,9 +176,9 @@
 - [ ] All services build successfully
 - [ ] All unit tests pass
 - [ ] Integration tests pass
-- [ ] Kafka topics verified
-- [ ] JSON contracts validated
-- [ ] Metrics visible in Prometheus
+- [x] Kafka topics verified for M3 ingestion
+- [x] JSON contracts validated for M3 ingestion
+- [x] Ingestion metrics visible in Prometheus
 - [ ] Dashboards available in Grafana
 - [ ] Distributed traces visible in Jaeger
 - [ ] No secrets committed
